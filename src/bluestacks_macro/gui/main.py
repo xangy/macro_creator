@@ -1,0 +1,751 @@
+"""
+Main GUI Application for BlueStacks Macro Creator
+Provides a user-friendly interface for creating, editing, and executing macros
+"""
+
+import tkinter as tk
+from tkinter import ttk, messagebox, filedialog, scrolledtext
+import threading
+from pathlib import Path
+
+from ..adb.connector import ADBConnector
+from ..core import MacroExecutor, Macro, MacroAction
+from ..tools import TemplateManager
+from .dialogs import CoordinatePicker, RegionPicker
+
+
+class MacroCreatorGUI:
+    def __init__(self, root):
+        self.root = root
+        self.root.title("BlueStacks Macro Creator")
+        self.root.geometry("1000x700")
+        
+        # Initialize components
+        self.adb = ADBConnector("127.0.0.1:5555")
+        self.executor = None
+        self.current_macro = None
+        self.is_executing = False
+        self.template_mgr = TemplateManager()
+        
+        # Setup GUI
+        self.setup_ui()
+        # populate template list now that widgets exist
+        self.refresh_template_list()
+        
+    def setup_ui(self):
+        """Setup the main UI"""
+        # Create main container
+        main_frame = ttk.Frame(self.root, padding="10")
+        main_frame.grid(row=0, column=0, sticky=(tk.W, tk.E, tk.N, tk.S))
+        
+        # Configure grid weights
+        self.root.columnconfigure(0, weight=1)
+        self.root.rowconfigure(0, weight=1)
+        main_frame.columnconfigure(1, weight=1)
+        # allow actions list (row1) to expand vertically
+        main_frame.rowconfigure(1, weight=1)
+        # editor (row2) can expand slightly as needed
+        main_frame.rowconfigure(2, weight=0)
+        
+        # Connection Frame
+        self.setup_connection_frame(main_frame)
+        
+        # Macro Management Frame (left, row1)
+        self.setup_macro_frame(main_frame)
+        
+        # Template Management Frame (left, row2)
+        self.setup_template_frame(main_frame)
+        
+        # Actions List Frame (right, row1)
+        self.setup_actions_frame(main_frame)
+        
+        # Action Editor Frame (below actions, row2 col1)
+        self.setup_editor_frame(main_frame)
+        
+        # Control Frame (row3)
+        self.setup_control_frame(main_frame)
+        
+        # Console Frame (row4)
+        self.setup_console_frame(main_frame)
+        
+    def setup_connection_frame(self, parent):
+        """Setup connection controls"""
+        frame = ttk.LabelFrame(parent, text="Connection", padding="5")
+        frame.grid(row=0, column=0, columnspan=2, sticky=(tk.W, tk.E), pady=5)
+        
+        ttk.Label(frame, text="Device:").grid(row=0, column=0, padx=5)
+        
+        self.device_entry = ttk.Entry(frame, width=20)
+        self.device_entry.insert(0, "127.0.0.1:5555")
+        self.device_entry.grid(row=0, column=1, padx=5)
+        
+        self.connect_btn = ttk.Button(frame, text="Connect", command=self.connect_device)
+        self.connect_btn.grid(row=0, column=2, padx=5)
+        
+        self.status_label = ttk.Label(frame, text="Disconnected", foreground="red")
+        self.status_label.grid(row=0, column=3, padx=5)
+        
+        ttk.Button(frame, text="Test Screenshot", command=self.test_screenshot).grid(row=0, column=4, padx=5)
+        
+    def setup_macro_frame(self, parent):
+        """Setup macro management controls"""
+        frame = ttk.LabelFrame(parent, text="Macro Management", padding="5")
+        frame.grid(row=1, column=0, sticky=(tk.W, tk.E, tk.N, tk.S), pady=5, padx=(0, 5))
+        
+        # Macro list
+        ttk.Label(frame, text="Saved Macros:").grid(row=0, column=0, sticky=tk.W, pady=5)
+        
+        self.macro_listbox = tk.Listbox(frame, height=10)
+        self.macro_listbox.grid(row=1, column=0, sticky=(tk.W, tk.E, tk.N, tk.S), pady=5)
+        self.macro_listbox.bind('<<ListboxSelect>>', self.on_macro_select)
+        
+        scrollbar = ttk.Scrollbar(frame, orient=tk.VERTICAL, command=self.macro_listbox.yview)
+        scrollbar.grid(row=1, column=1, sticky=(tk.N, tk.S))
+        self.macro_listbox.configure(yscrollcommand=scrollbar.set)
+        
+        # Macro buttons
+        btn_frame = ttk.Frame(frame)
+        btn_frame.grid(row=2, column=0, columnspan=2, pady=5)
+        
+        ttk.Button(btn_frame, text="New", command=self.new_macro).pack(side=tk.LEFT, padx=2)
+        ttk.Button(btn_frame, text="Load", command=self.load_macro).pack(side=tk.LEFT, padx=2)
+        ttk.Button(btn_frame, text="Save", command=self.save_macro).pack(side=tk.LEFT, padx=2)
+        ttk.Button(btn_frame, text="Delete", command=self.delete_macro).pack(side=tk.LEFT, padx=2)
+        
+        # Macro info
+        ttk.Label(frame, text="Macro Name:").grid(row=3, column=0, sticky=tk.W, pady=5)
+        self.macro_name_entry = ttk.Entry(frame)
+        self.macro_name_entry.grid(row=4, column=0, columnspan=2, sticky=(tk.W, tk.E), pady=2)
+        
+        ttk.Label(frame, text="Description:").grid(row=5, column=0, sticky=tk.W, pady=5)
+        self.macro_desc_text = tk.Text(frame, height=3, width=30)
+        self.macro_desc_text.grid(row=6, column=0, columnspan=2, sticky=(tk.W, tk.E), pady=2)
+        
+        frame.columnconfigure(0, weight=1)
+        frame.rowconfigure(1, weight=1)
+        
+    def setup_actions_frame(self, parent):
+        """Setup actions list"""
+        frame = ttk.LabelFrame(parent, text="Macro Actions", padding="5")
+        frame.grid(row=1, column=1, sticky=(tk.W, tk.E, tk.N, tk.S), pady=5)
+        
+        # Actions list
+        self.actions_listbox = tk.Listbox(frame, height=15)
+        self.actions_listbox.grid(row=0, column=0, sticky=(tk.W, tk.E, tk.N, tk.S), pady=5)
+        self.actions_listbox.bind('<<ListboxSelect>>', self.on_action_select)
+        
+        scrollbar = ttk.Scrollbar(frame, orient=tk.VERTICAL, command=self.actions_listbox.yview)
+        scrollbar.grid(row=0, column=1, sticky=(tk.N, tk.S))
+        self.actions_listbox.configure(yscrollcommand=scrollbar.set)
+        
+        # Action buttons
+        btn_frame = ttk.Frame(frame)
+        btn_frame.grid(row=1, column=0, columnspan=2, pady=5)
+        
+        ttk.Button(btn_frame, text="↑", command=self.move_action_up, width=3).pack(side=tk.LEFT, padx=2)
+        ttk.Button(btn_frame, text="↓", command=self.move_action_down, width=3).pack(side=tk.LEFT, padx=2)
+        ttk.Button(btn_frame, text="Delete", command=self.delete_action).pack(side=tk.LEFT, padx=2)
+        ttk.Button(btn_frame, text="Clear All", command=self.clear_actions).pack(side=tk.LEFT, padx=2)
+        
+        frame.columnconfigure(0, weight=1)
+        frame.rowconfigure(0, weight=1)
+        
+    def setup_editor_frame(self, parent):
+        """Setup action editor"""
+        frame = ttk.LabelFrame(parent, text="Add Action", padding="5")
+        # place editor under actions column only
+        frame.grid(row=2, column=1, sticky=(tk.W, tk.E, tk.N, tk.S), pady=5)
+        
+        # Action type selector
+        ttk.Label(frame, text="Action Type:").grid(row=0, column=0, sticky=tk.W, padx=5, pady=5)
+        
+        self.action_type = ttk.Combobox(frame, width=20, state='readonly')
+        self.action_type['values'] = [
+            'tap', 'swipe', 'wait', 'type', 'find_and_tap',
+            'wait_for_image', 'check_text', 'screenshot'
+        ]
+        self.action_type.current(0)
+        self.action_type.grid(row=0, column=1, padx=5, pady=5)
+        self.action_type.bind('<<ComboboxSelected>>', self.on_action_type_change)
+        
+        # Dynamic parameter frame
+        self.param_frame = ttk.Frame(frame)
+        self.param_frame.grid(row=1, column=0, columnspan=4, sticky=(tk.W, tk.E), padx=5, pady=5)
+        
+        # Add button
+        ttk.Button(frame, text="Add Action", command=self.add_action).grid(row=2, column=0, columnspan=2, pady=5)
+        
+        # Capture coordinates button
+        ttk.Button(frame, text="Capture Coordinates", command=self.capture_coordinates).grid(row=2, column=2, pady=5, padx=5)
+        
+        # Initialize parameter fields
+        self.param_widgets = {}
+        self.on_action_type_change(None)
+        
+    def setup_control_frame(self, parent):
+        """Setup execution controls"""
+        frame = ttk.LabelFrame(parent, text="Execution", padding="5")
+        frame.grid(row=3, column=0, columnspan=2, sticky=(tk.W, tk.E), pady=5)
+        
+        ttk.Button(frame, text="▶ Execute Once", command=self.execute_macro, width=15).pack(side=tk.LEFT, padx=5)
+        ttk.Button(frame, text="🔄 Execute Loop", command=self.execute_macro_loop, width=15).pack(side=tk.LEFT, padx=5)
+        ttk.Button(frame, text="⏹ Stop", command=self.stop_execution, width=15).pack(side=tk.LEFT, padx=5)
+        
+        self.loop_var = tk.BooleanVar()
+        ttk.Checkbutton(frame, text="Loop Mode", variable=self.loop_var).pack(side=tk.LEFT, padx=5)
+        
+    def setup_console_frame(self, parent):
+        """Setup console output"""
+        frame = ttk.LabelFrame(parent, text="Console", padding="5")
+        frame.grid(row=4, column=0, columnspan=2, sticky=(tk.W, tk.E, tk.N, tk.S), pady=5)
+        
+        self.console = scrolledtext.ScrolledText(frame, height=8, state='disabled')
+        self.console.pack(fill=tk.BOTH, expand=True)
+        
+        ttk.Button(frame, text="Clear Console", command=self.clear_console).pack(pady=5)
+        
+        parent.rowconfigure(4, weight=1)
+        
+    def setup_template_frame(self, parent):
+        """Setup template management controls"""
+        frame = ttk.LabelFrame(parent, text="Template Management", padding="5")
+        frame.grid(row=2, column=0, sticky=(tk.W, tk.E, tk.N, tk.S), pady=5, padx=(0,5))
+
+        ttk.Label(frame, text="Templates:").grid(row=0, column=0, sticky=tk.W, pady=5)
+        self.template_listbox = tk.Listbox(frame, height=6)
+        self.template_listbox.grid(row=1, column=0, sticky=(tk.W, tk.E, tk.N, tk.S), pady=5)
+        scrollbar = ttk.Scrollbar(frame, orient=tk.VERTICAL, command=self.template_listbox.yview)
+        scrollbar.grid(row=1, column=1, sticky=(tk.N, tk.S))
+        self.template_listbox.configure(yscrollcommand=scrollbar.set)
+
+        btn_frame = ttk.Frame(frame)
+        btn_frame.grid(row=2, column=0, columnspan=2, pady=5)
+        ttk.Button(btn_frame, text="New", command=self.capture_template).pack(side=tk.LEFT, padx=2)
+        ttk.Button(btn_frame, text="Preview", command=self.preview_template).pack(side=tk.LEFT, padx=2)
+        ttk.Button(btn_frame, text="Delete", command=self.delete_template).pack(side=tk.LEFT, padx=2)
+
+        frame.columnconfigure(0, weight=1)
+        frame.rowconfigure(1, weight=1)
+
+    def on_action_type_change(self, event):
+        """Update parameter fields based on action type"""
+        # Clear existing widgets
+        for widget in self.param_frame.winfo_children():
+            widget.destroy()
+        self.param_widgets.clear()
+        
+        action_type = self.action_type.get()
+        
+        if action_type == 'tap':
+            self.add_param_field("x", "X coordinate:", 0)
+            self.add_param_field("y", "Y coordinate:", 1)
+            self.add_param_field("duration", "Duration (ms):", 2, default="100")
+            
+        elif action_type == 'swipe':
+            self.add_param_field("x1", "Start X:", 0)
+            self.add_param_field("y1", "Start Y:", 1)
+            self.add_param_field("x2", "End X:", 2)
+            self.add_param_field("y2", "End Y:", 3)
+            self.add_param_field("duration", "Duration (ms):", 4, default="300")
+            
+        elif action_type == 'wait':
+            self.add_param_field("seconds", "Seconds:", 0, default="1")
+            
+        elif action_type == 'type':
+            self.add_param_field("text", "Text:", 0, widget_type="entry")
+            
+        elif action_type == 'find_and_tap':
+            self.add_param_field("image", "Image filename:", 0, widget_type="entry")
+            self.add_param_field("timeout", "Timeout (s):", 1, default="10")
+            # region fields
+            self.add_param_field("region_x", "Region X:", 2)
+            self.add_param_field("region_y", "Region Y:", 3)
+            self.add_param_field("region_w", "Region width:", 4)
+            self.add_param_field("region_h", "Region height:", 5)
+            ttk.Button(self.param_frame, text="Browse", 
+                      command=lambda: self.browse_image("image")).grid(row=0, column=4, padx=5)
+            
+        elif action_type == 'wait_for_image':
+            self.add_param_field("image", "Image filename:", 0, widget_type="entry")
+            self.add_param_field("timeout", "Timeout (s):", 1, default="30")
+            # same region options
+            self.add_param_field("region_x", "Region X:", 2)
+            self.add_param_field("region_y", "Region Y:", 3)
+            self.add_param_field("region_w", "Region width:", 4)
+            self.add_param_field("region_h", "Region height:", 5)
+            ttk.Button(self.param_frame, text="Browse", 
+                      command=lambda: self.browse_image("image")).grid(row=0, column=4, padx=5)
+            
+        elif action_type == 'check_text':
+            self.add_param_field("text", "Text to find:", 0, widget_type="entry")
+            # allow region search
+            self.add_param_field("region_x", "Region X:", 1)
+            self.add_param_field("region_y", "Region Y:", 2)
+            self.add_param_field("region_w", "Region width:", 3)
+            self.add_param_field("region_h", "Region height:", 4)
+            
+        elif action_type == 'screenshot':
+            self.add_param_field("filename", "Filename:", 0, widget_type="entry", default="screenshot.png")
+    
+    def add_param_field(self, name, label, row, default="", widget_type="entry"):
+        """Add a parameter input field"""
+        ttk.Label(self.param_frame, text=label).grid(row=row, column=0, sticky=tk.W, padx=5, pady=2)
+        
+        widget = ttk.Entry(self.param_frame, width=30)
+        widget.insert(0, default)
+        widget.grid(row=row, column=1, padx=5, pady=2, sticky=(tk.W, tk.E))
+        self.param_widgets[name] = widget
+        
+        self.param_frame.columnconfigure(1, weight=1)
+    
+    def browse_image(self, param_name):
+        """Browse for image file"""
+        filename = filedialog.askopenfilename(
+            title="Select Image",
+            filetypes=[("Image files", "*.png *.jpg *.jpeg"), ("All files", "*.*")],
+            initialdir="templates"
+        )
+        if filename:
+            # Get just the filename, not full path
+            filename = Path(filename).name
+            self.param_widgets[param_name].delete(0, tk.END)
+            self.param_widgets[param_name].insert(0, filename)
+    
+    def connect_device(self):
+        """Connect to BlueStacks"""
+        device = self.device_entry.get()
+        self.adb = ADBConnector(device)
+        
+        self.log("Connecting to BlueStacks...")
+        if self.adb.connect():
+            self.executor = MacroExecutor(self.adb)
+            self.status_label.config(text="Connected", foreground="green")
+            self.log("✓ Connected successfully")
+            self.refresh_macro_list()
+            self.refresh_template_list()
+        else:
+            self.status_label.config(text="Connection Failed", foreground="red")
+            self.log("✗ Connection failed")
+            messagebox.showerror("Connection Error", 
+                               "Failed to connect to BlueStacks.\n\n"
+                               "Make sure:\n"
+                               "1. BlueStacks is running\n"
+                               "2. ADB is enabled in Settings > Advanced")
+    
+    def test_screenshot(self):
+        """Test screenshot capture"""
+        if not self.adb.connected:
+            messagebox.showwarning("Not Connected", "Please connect to BlueStacks first")
+            return
+        
+        self.log("Capturing screenshot...")
+        screenshot = self.adb.capture_screenshot()
+        if screenshot is not None:
+            import cv2
+            cv2.imwrite("test_screenshot.png", screenshot)
+            self.log("✓ Screenshot saved as test_screenshot.png")
+            messagebox.showinfo("Success", "Screenshot saved as test_screenshot.png")
+        else:
+            self.log("✗ Failed to capture screenshot")
+    
+    def new_macro(self):
+        """Create new macro"""
+        self.current_macro = Macro("new_macro", "")
+        self.macro_name_entry.delete(0, tk.END)
+        self.macro_name_entry.insert(0, "new_macro")
+        self.macro_desc_text.delete(1.0, tk.END)
+        self.actions_listbox.delete(0, tk.END)
+        self.log("✓ New macro created")
+    
+    def save_macro(self):
+        """Save current macro"""
+        if self.current_macro is None:
+            messagebox.showwarning("No Macro", "Please create or load a macro first")
+            return
+        
+        if not self.executor:
+            messagebox.showwarning("Not Connected", "Please connect to BlueStacks first")
+            return
+        
+        # Update macro info
+        self.current_macro.name = self.macro_name_entry.get()
+        self.current_macro.description = self.macro_desc_text.get(1.0, tk.END).strip()
+        
+        if not self.current_macro.name:
+            messagebox.showwarning("Invalid Name", "Please enter a macro name")
+            return
+        
+        self.executor.save_macro(self.current_macro)
+        self.log(f"✓ Macro saved: {self.current_macro.name}")
+        self.refresh_macro_list()
+        messagebox.showinfo("Success", f"Macro '{self.current_macro.name}' saved successfully")
+    
+    def load_macro(self):
+        """Load selected macro"""
+        selection = self.macro_listbox.curselection()
+        if not selection:
+            messagebox.showwarning("No Selection", "Please select a macro to load")
+            return
+        
+        if not self.executor:
+            messagebox.showwarning("Not Connected", "Please connect to BlueStacks first")
+            return
+        
+        macro_name = self.macro_listbox.get(selection[0])
+        self.current_macro = self.executor.load_macro(macro_name)
+        
+        if self.current_macro:
+            # Update UI
+            self.macro_name_entry.delete(0, tk.END)
+            self.macro_name_entry.insert(0, self.current_macro.name)
+            
+            self.macro_desc_text.delete(1.0, tk.END)
+            self.macro_desc_text.insert(1.0, self.current_macro.description)
+            
+            # Update actions list
+            self.actions_listbox.delete(0, tk.END)
+            for action in self.current_macro.actions:
+                self.actions_listbox.insert(tk.END, self.format_action(action))
+            
+            self.log(f"✓ Macro loaded: {macro_name}")
+    
+    def delete_macro(self):
+        """Delete selected macro"""
+        selection = self.macro_listbox.curselection()
+        if not selection:
+            messagebox.showwarning("No Selection", "Please select a macro to delete")
+            return
+        
+        macro_name = self.macro_listbox.get(selection[0])
+        
+        if messagebox.askyesno("Confirm Delete", f"Delete macro '{macro_name}'?"):
+            filepath = Path("macros") / f"{macro_name}.json"
+            if filepath.exists():
+                filepath.unlink()
+                self.log(f"✓ Macro deleted: {macro_name}")
+                self.refresh_macro_list()
+
+    def refresh_template_list(self):
+        """Refresh list of saved templates"""
+        self.template_listbox.delete(0, tk.END)
+        for name in self.template_mgr.list_templates():
+            self.template_listbox.insert(tk.END, name)
+
+    def capture_template(self):
+        """Capture a new template image from the screen"""
+        if not self.adb.connected:
+            messagebox.showwarning("Not Connected", "Please connect to BlueStacks first")
+            return
+
+        self.log("Capturing screenshot for template selection...")
+        screenshot = self.adb.capture_screenshot()
+        if screenshot is None:
+            messagebox.showerror("Error", "Failed to capture screenshot")
+            return
+
+        # Use region picker to select area for template
+        def region_callback(x, y, w, h):
+            # ask for name
+            from tkinter import simpledialog
+            name = simpledialog.askstring("Template Name", "Enter name for template (no extension):")
+            if not name:
+                self.log("⚠ Template creation cancelled")
+                return
+            success = self.template_mgr.capture_template(self.adb, name, (x, y, w, h))
+            if success:
+                self.log(f"✓ Template '{name}' created")
+                self.refresh_template_list()
+        RegionPicker(self.root, screenshot, region_callback)
+
+    def preview_template(self):
+        """Preview selected template image"""
+        selection = self.template_listbox.curselection()
+        if not selection:
+            messagebox.showwarning("No Selection", "Please select a template to preview")
+            return
+        name = self.template_listbox.get(selection[0])
+        self.template_mgr.preview_template(name)
+
+    def delete_template(self):
+        """Delete selected template"""
+        selection = self.template_listbox.curselection()
+        if not selection:
+            messagebox.showwarning("No Selection", "Please select a template to delete")
+            return
+        name = self.template_listbox.get(selection[0])
+        if messagebox.askyesno("Confirm Delete", f"Delete template '{name}'?"):
+            if self.template_mgr.delete_template(name):
+                self.log(f"✓ Template deleted: {name}")
+                self.refresh_template_list()
+    
+    def on_macro_select(self, event):
+        """Handle macro selection"""
+        pass  # Can be extended
+    
+    def add_action(self):
+        """Add action to current macro"""
+        if self.current_macro is None:
+            messagebox.showwarning("No Macro", "Please create or load a macro first")
+            return
+        
+        action_type = self.action_type.get()
+        params = {}
+        
+        # Collect parameters
+        region_vals = {}
+        for name, widget in self.param_widgets.items():
+            value = widget.get()
+            # region components can be empty
+            if name.startswith("region_") and not value:
+                continue
+            if not value and name not in ["duration", "timeout", "filename"]:
+                messagebox.showwarning("Missing Parameter", f"Please enter {name}")
+                return
+            
+            # Convert numeric values
+            if name in ["x", "y", "x1", "y1", "x2", "y2", "duration", "timeout", 
+                        "region_x", "region_y", "region_w", "region_h"]:
+                try:
+                    value = int(value) if value else (100 if name == "duration" else 30)
+                except ValueError:
+                    messagebox.showwarning("Invalid Value", f"{name} must be a number")
+                    return
+            elif name == "seconds":
+                try:
+                    value = float(value)
+                except ValueError:
+                    messagebox.showwarning("Invalid Value", "Seconds must be a number")
+                    return
+            
+            if name.startswith("region_"):
+                region_vals[name] = value
+            else:
+                params[name] = value
+        # if all four region components present, pack into tuple
+        if all(k in region_vals for k in ("region_x", "region_y", "region_w", "region_h")):
+            params["region"] = (
+                region_vals["region_x"],
+                region_vals["region_y"],
+                region_vals["region_w"],
+                region_vals["region_h"],
+            )
+        
+        # Create and add action
+        action = MacroAction(action_type, **params)
+        self.current_macro.add_action(action)
+        self.actions_listbox.insert(tk.END, self.format_action(action))
+        
+        self.log(f"✓ Action added: {action_type}")
+    
+    def delete_action(self):
+        """Delete selected action"""
+        selection = self.actions_listbox.curselection()
+        if not selection:
+            return
+        
+        index = selection[0]
+        if self.current_macro and 0 <= index < len(self.current_macro.actions):
+            del self.current_macro.actions[index]
+            self.actions_listbox.delete(index)
+            self.log("✓ Action deleted")
+    
+    def clear_actions(self):
+        """Clear all actions"""
+        if self.current_macro:
+            if messagebox.askyesno("Confirm Clear", "Clear all actions?"):
+                self.current_macro.actions.clear()
+                self.actions_listbox.delete(0, tk.END)
+                self.log("✓ All actions cleared")
+    
+    def move_action_up(self):
+        """Move selected action up"""
+        selection = self.actions_listbox.curselection()
+        if not selection or selection[0] == 0:
+            return
+        
+        index = selection[0]
+        if self.current_macro:
+            # Swap actions
+            self.current_macro.actions[index], self.current_macro.actions[index-1] = \
+                self.current_macro.actions[index-1], self.current_macro.actions[index]
+            
+            # Update listbox
+            self.refresh_actions_list()
+            self.actions_listbox.selection_set(index-1)
+    
+    def move_action_down(self):
+        """Move selected action down"""
+        selection = self.actions_listbox.curselection()
+        if not selection:
+            return
+        
+        index = selection[0]
+        if self.current_macro and index < len(self.current_macro.actions) - 1:
+            # Swap actions
+            self.current_macro.actions[index], self.current_macro.actions[index+1] = \
+                self.current_macro.actions[index+1], self.current_macro.actions[index]
+            
+            # Update listbox
+            self.refresh_actions_list()
+            self.actions_listbox.selection_set(index+1)
+    
+    def on_action_select(self, event):
+        """Handle action selection"""
+        pass  # Can be extended
+    
+    def capture_coordinates(self):
+        """Capture mouse coordinates or region from screenshot"""
+        if not self.adb.connected:
+            messagebox.showwarning("Not Connected", "Please connect to BlueStacks first")
+            return
+        
+        self.log("Capturing screenshot for coordinate selection...")
+        screenshot = self.adb.capture_screenshot()
+        
+        if screenshot is None:
+            messagebox.showerror("Error", "Failed to capture screenshot")
+            return
+        
+        # decide whether to pick a point or a region based on current parameter fields
+        if any(name.startswith("region_") for name in self.param_widgets):
+            RegionPicker(self.root, screenshot, self.on_coordinates_selected)
+        else:
+            CoordinatePicker(self.root, screenshot, self.on_coordinates_selected)
+    
+    def on_coordinates_selected(self, *coords):
+        """Callback when coordinates or region are selected"""
+        if len(coords) == 2:
+            x, y = coords
+            # Update coordinate fields if they exist
+            if "x" in self.param_widgets:
+                self.param_widgets["x"].delete(0, tk.END)
+                self.param_widgets["x"].insert(0, str(x))
+            if "y" in self.param_widgets:
+                self.param_widgets["y"].delete(0, tk.END)
+                self.param_widgets["y"].insert(0, str(y))
+            self.log(f"✓ Coordinates captured: ({x}, {y})")
+        elif len(coords) == 4:
+            x, y, w, h = coords
+            # Update region fields if they exist
+            for key, val in (("region_x", x), ("region_y", y), ("region_w", w), ("region_h", h)):
+                if key in self.param_widgets:
+                    self.param_widgets[key].delete(0, tk.END)
+                    self.param_widgets[key].insert(0, str(val))
+            self.log(f"✓ Region captured: x={x}, y={y}, w={w}, h={h}")
+        else:
+            self.log(f"⚠ Unexpected coordinates: {coords}")
+    
+    def execute_macro(self):
+        """Execute current macro once"""
+        if not self.current_macro or not self.current_macro.actions:
+            messagebox.showwarning("No Actions", "Macro has no actions to execute")
+            return
+        
+        if not self.adb.connected:
+            messagebox.showwarning("Not Connected", "Please connect to BlueStacks first")
+            return
+        
+        self.is_executing = True
+        thread = threading.Thread(target=self._execute_macro_thread, args=(False,))
+        thread.daemon = True
+        thread.start()
+    
+    def execute_macro_loop(self):
+        """Execute current macro in loop"""
+        if not self.current_macro or not self.current_macro.actions:
+            messagebox.showwarning("No Actions", "Macro has no actions to execute")
+            return
+        
+        if not self.adb.connected:
+            messagebox.showwarning("Not Connected", "Please connect to BlueStacks first")
+            return
+        
+        self.is_executing = True
+        thread = threading.Thread(target=self._execute_macro_thread, args=(True,))
+        thread.daemon = True
+        thread.start()
+    
+    def _execute_macro_thread(self, loop):
+        """Execute macro in separate thread"""
+        import sys
+        from io import StringIO
+        
+        try:
+            # Capture executor output to avoid direct GUI updates from thread
+            old_stdout = sys.stdout
+            sys.stdout = StringIO()
+            
+            if loop:
+                self.log("▶ Starting loop execution...")
+                iteration = 0
+                while self.is_executing:
+                    iteration += 1
+                    self.log(f"\n🔄 Loop iteration {iteration}")
+                    self.executor.execute_macro(self.current_macro, loop=False)
+            else:
+                self.log("▶ Executing macro...")
+                self.executor.execute_macro(self.current_macro, loop=False)
+                self.log("✓ Execution completed")
+            
+            # Get captured output
+            output = sys.stdout.getvalue()
+            if output:
+                self.log(output)
+        except Exception as e:
+            self.log(f"✗ Execution error: {str(e)}")
+            import traceback
+            self.log(traceback.format_exc())
+        finally:
+            sys.stdout = old_stdout
+            self.is_executing = False
+    
+    def stop_execution(self):
+        """Stop macro execution"""
+        self.is_executing = False
+        self.log("⏹ Execution stopped")
+    
+    def refresh_macro_list(self):
+        """Refresh list of saved macros"""
+        if not self.executor:
+            return
+        
+        self.macro_listbox.delete(0, tk.END)
+        for macro_name in self.executor.list_macros():
+            self.macro_listbox.insert(tk.END, macro_name)
+    
+    def refresh_actions_list(self):
+        """Refresh actions list display"""
+        self.actions_listbox.delete(0, tk.END)
+        if self.current_macro:
+            for action in self.current_macro.actions:
+                self.actions_listbox.insert(tk.END, self.format_action(action))
+    
+    def format_action(self, action: MacroAction) -> str:
+        """Format action for display"""
+        # display region as readable tuple if present
+        params = action.params.copy()
+        if "region" in params and isinstance(params["region"], (list, tuple)):
+            params["region"] = tuple(params["region"])
+        params_str = ", ".join(f"{k}={v}" for k, v in params.items())
+        return f"{action.action_type}({params_str})"
+    
+    def log(self, message):
+        """Log message to console (thread-safe)"""
+        def _log():
+            self.console.configure(state='normal')
+            self.console.insert(tk.END, message + "\n")
+            self.console.see(tk.END)
+            self.console.configure(state='disabled')
+        
+        # Schedule on main thread if not already on it
+        try:
+            self.root.after(0, _log)
+        except:
+            # Fallback if root is not available
+            _log()
+    
+    def clear_console(self):
+        """Clear console output"""
+        self.console.configure(state='normal')
+        self.console.delete(1.0, tk.END)
+        self.console.configure(state='disabled')

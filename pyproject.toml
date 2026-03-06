@@ -1,0 +1,73 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages]
+find = {where = ["src"]}
+
+[tool.setuptools.package-data]
+"*" = ["templates/*", "macros/*"]
+
+[project]
+name = "bluestacks-macro-executor"
+version = "1.0.0"
+description = "A Python application for creating and executing macros for games running on BlueStacks"
+readme = "README.md"
+requires-python = ">=3.8"
+authors = [
+    { name = "BlueStacks Macro Team", email = "dev@example.com" },
+]
+keywords = [
+    "bluestacks",
+    "macro",
+    "automation",
+    "adb",
+    "image-detection",
+    "gameplay",
+]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.8",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+]
+dependencies = [
+    "opencv-python>=4.8.0",
+    "numpy>=1.24.0",
+    "Pillow>=10.0.0",
+    "pytesseract>=0.3.10",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.0",
+    "black>=23.0",
+    "ruff>=0.1.0",
+]
+
+[project.scripts]
+bluestacks-macro-gui = "bluestacks_macro:MacroCreatorGUI"
+bluestacks-macro-cli = "bluestacks_macro.__main__:main"
+
+[dependency-groups]
+dev = [
+    "pytest>=7.0",
+    "black>=23.0",
+    "ruff>=0.1.0",
+]
+
+[tool.black]
+line-length = 100
+target-version = ["py38", "py39", "py310", "py311", "py312"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py38"
+select = ["E", "F", "W"]
