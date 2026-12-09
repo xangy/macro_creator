@@ -57,25 +57,45 @@ class CoordinatePicker:
 
 
 class SwipePicker(CoordinatePicker):
-    """Pick the start and end of a swipe, in that order."""
+    """Pick and confirm an ordered pair of swipe coordinates."""
 
     def __init__(self, parent, screenshot, callback):
         self.start = None
+        self.end = None
+        self.display_start = None
         super().__init__(parent, screenshot, callback)
         self.window.title("Select Swipe Coordinates")
         self.instructions.config(text="Click the swipe start point")
+        buttons = ttk.Frame(self.window)
+        buttons.pack(pady=5)
+        self.confirm_btn = ttk.Button(buttons, text="Confirm", command=self.on_confirm,
+                                      state=tk.DISABLED)
+        self.confirm_btn.pack(side=tk.LEFT, padx=5)
+        ttk.Button(buttons, text="Cancel", command=self.window.destroy).pack(side=tk.LEFT, padx=5)
 
     def on_click(self, event):
         point = (int(event.x * self.scale), int(event.y * self.scale))
-        if self.start is None:
+        if self.start is None or self.end is not None:
+            self.canvas.delete("swipe_selection")
             self.start = point
+            self.end = None
+            self.display_start = (event.x, event.y)
+            self.confirm_btn.config(state=tk.DISABLED)
             self.canvas.create_oval(event.x - 4, event.y - 4,
                                     event.x + 4, event.y + 4,
-                                    outline="red", width=2)
+                                    outline="red", width=2, tags="swipe_selection")
             self.instructions.config(text="Click the swipe end point")
             return
-        self.callback(*self.start, *point)
-        self.window.destroy()
+        self.end = point
+        self.canvas.create_line(*self.display_start, event.x, event.y,
+                                fill="red", width=2, arrow=tk.LAST, tags="swipe_selection")
+        self.confirm_btn.config(state=tk.NORMAL)
+        self.instructions.config(text=f"Swipe {self.start} → {self.end}. Confirm or click to reselect.")
+
+    def on_confirm(self):
+        if self.start is not None and self.end is not None:
+            self.callback(*self.start, *self.end)
+            self.window.destroy()
 
 
 class RegionPicker:

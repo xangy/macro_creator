@@ -337,11 +337,17 @@ def test_swipe_picker_preserves_point_order_and_scale(gui, shape):
     callback = Mock()
     with patch('PIL.ImageTk.PhotoImage'):
         picker = SwipePicker(gui.root, np.zeros(shape, np.uint8), callback)
+    picker.on_confirm()
     picker.on_click(SimpleNamespace(x=80, y=60))
+    picker.on_confirm()
     callback.assert_not_called()
     picker.window.destroy.assert_not_called()
     picker.instructions.config.assert_called_with(text='Click the swipe end point')
     picker.on_click(SimpleNamespace(x=10, y=20))
+    callback.assert_not_called()
+    picker.window.destroy.assert_not_called()
+    picker.confirm_btn.config.assert_called_with(state="normal")
+    picker.on_confirm()
     callback.assert_called_once_with(*(int(v * picker.scale) for v in (80, 60, 10, 20)))
     picker.window.destroy.assert_called_once()
 
@@ -363,3 +369,27 @@ def test_capture_swipe_coordinates(gui):
     for widget in gui.param_widgets.values():
         widget.delete.assert_not_called()
         widget.insert.assert_not_called()
+
+
+def test_swipe_reselection_requires_two_new_points(gui):
+    callback = Mock()
+    with patch('PIL.ImageTk.PhotoImage'):
+        picker = SwipePicker(gui.root, np.zeros((100, 200, 3), np.uint8), callback)
+    for x, y in [(80, 60), (10, 20), (30, 40)]:
+        picker.on_click(SimpleNamespace(x=x, y=y))
+    picker.confirm_btn.config.assert_called_with(state='disabled')
+    picker.on_confirm()
+    callback.assert_not_called()
+    picker.on_click(SimpleNamespace(x=50, y=60))
+    picker.on_confirm()
+    callback.assert_called_once_with(30, 40, 50, 60)
+
+
+def test_swipe_cancel_does_not_apply_selection(gui):
+    callback = Mock()
+    with patch('PIL.ImageTk.PhotoImage'):
+        picker = SwipePicker(gui.root, np.zeros((100, 200, 3), np.uint8), callback)
+    picker.on_click(SimpleNamespace(x=80, y=60))
+    picker.on_click(SimpleNamespace(x=10, y=20))
+    picker.window.destroy()
+    callback.assert_not_called()
