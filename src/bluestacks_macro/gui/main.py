@@ -308,6 +308,9 @@ class MacroCreatorGUI:
             self.add_param_field("region_y", "Region Y:", 3)
             self.add_param_field("region_w", "Region width:", 4)
             self.add_param_field("region_h", "Region height:", 5)
+            self.add_param_field("strictness", "Strictness:", 6, default="strict",
+                                 widget_type="select_list")
+            self.add_param_field("threshold", "Threshold (0–1, optional override):", 7)
             ttk.Button(self.param_frame, text="Browse", 
                       command=lambda: self.browse_image("image")).grid(row=0, column=4, padx=5)
             
@@ -319,6 +322,9 @@ class MacroCreatorGUI:
             self.add_param_field("region_y", "Region Y:", 3)
             self.add_param_field("region_w", "Region width:", 4)
             self.add_param_field("region_h", "Region height:", 5)
+            self.add_param_field("strictness", "Strictness:", 6, default="strict",
+                                 widget_type="select_list")
+            self.add_param_field("threshold", "Threshold (0–1, optional override):", 7)
             ttk.Button(self.param_frame, text="Browse", 
                       command=lambda: self.browse_image("image")).grid(row=0, column=4, padx=5)
             
@@ -337,8 +343,13 @@ class MacroCreatorGUI:
         """Add a parameter input field"""
         ttk.Label(self.param_frame, text=label).grid(row=row, column=0, sticky=tk.W, padx=5, pady=2)
         
-        widget = ttk.Entry(self.param_frame, width=30)
-        widget.insert(0, default)
+        if widget_type == "select_list":
+            widget = ttk.Combobox(self.param_frame, width=30, state="readonly",
+                                  values=("strict", "normal", "loose"))
+            widget.set(default)
+        else:
+            widget = ttk.Entry(self.param_frame, width=30)
+            widget.insert(0, default)
         widget.grid(row=row, column=1, padx=5, pady=2, sticky=(tk.W, tk.E))
         self.param_widgets[name] = widget
         
@@ -577,10 +588,20 @@ class MacroCreatorGUI:
         region_vals = {}
         for name, widget in self.param_widgets.items():
             value = widget.get()
+            if name == "threshold":
+                if not value.strip():
+                    continue
+                try:
+                    value = float(value)
+                    if not 0 <= value <= 1:
+                        raise ValueError
+                except ValueError:
+                    messagebox.showwarning("Invalid Value", "Threshold must be a number between 0 and 1")
+                    return
             # region components can be empty
             if name.startswith("region_") and not value:
                 continue
-            if not value and name not in ["duration", "timeout", "filename"]:
+            if not value and name not in ["duration", "timeout", "filename", "threshold"]:
                 messagebox.showwarning("Missing Parameter", f"Please enter {name}")
                 return
             

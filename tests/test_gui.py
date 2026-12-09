@@ -1,4 +1,5 @@
 from contextlib import ExitStack
+import json
 import threading
 from types import SimpleNamespace
 from unittest.mock import MagicMock, Mock, patch
@@ -284,3 +285,48 @@ def test_module_and_compatibility_entrypoints(monkeypatch):
             runpy.run_path(str(Path(__file__).resolve().parents[1] / 'export_macro.py'), run_name='__main__')
         assert error.value.code == 0
         export.assert_called_once()
+
+
+@pytest.mark.parametrize('kind', ['find_and_tap', 'wait_for_image'])
+def test_image_action_detection_controls(gui, kind):
+    gui.action_type.get.return_value = kind
+    with patch('bluestacks_macro.gui.main.ttk.Combobox') as combo:
+        gui.on_action_type_change(None)
+    combo.assert_called_once_with(gui.param_frame, width=30, state='readonly',
+                                  values=('strict', 'normal', 'loose'))
+    combo.return_value.set.assert_called_once_with('strict')
+    assert gui.param_widgets['strictness'] is combo.return_value
+    gui.param_widgets['threshold'].insert.assert_called_once_with(0, '')
+
+
+@pytest.mark.parametrize('kind', ['find_and_tap', 'wait_for_image'])
+@pytest.mark.parametrize('strictness', ['strict', 'normal', 'loose'])
+@pytest.mark.parametrize('threshold', ['', '  ', '0', '0.72', '1'])
+def test_image_action_detection_parameters(gui, kind, strictness, threshold, tmp_path):
+    gui.new_macro()
+    gui.action_type.get.return_value = kind
+    fields(gui, dict(image='play.png', timeout=10, strictness=strictness,
+                     threshold=threshold))
+    gui.add_action()
+    action = gui.current_macro.actions[0]
+    assert action.params['strictness'] == strictness
+    if threshold.strip():
+        assert action.params['threshold'] == float(threshold)
+        assert isinstance(action.params['threshold'], float)
+    else:
+        assert 'threshold' not in action.params
+    path = tmp_path / 'detection.json'
+    path.write_text(json.dumps(gui.current_macro.to_dict()))
+    assert Macro.from_dict(json.loads(path.read_text())).actions[0].params == action.params
+
+
+@pytest.mark.parametrize('kind', ['find_and_tap', 'wait_for_image'])
+@pytest.mark.parametrize('threshold', ['bad', '-0.1', '1.1', 'nan', 'inf', '-inf'])
+def test_invalid_image_threshold_does_not_add_action(gui, kind, threshold):
+    gui.new_macro()
+    gui.action_type.get.return_value = kind
+    fields(gui, dict(image='play.png', strictness='strict', threshold=threshold))
+    with patch('bluestacks_macro.gui.main.messagebox.showwarning') as warning:
+        gui.add_action()
+    assert not gui.current_macro.actions
+    warning.assert_called_once_with('Invalid Value', 'Threshold must be a number between 0 and 1')
