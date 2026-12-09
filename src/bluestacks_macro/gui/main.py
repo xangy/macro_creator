@@ -6,6 +6,9 @@ Provides a user-friendly interface for creating, editing, and executing macros
 import tkinter as tk
 from tkinter import ttk, messagebox, filedialog, scrolledtext
 import threading
+import sys
+from contextlib import contextmanager
+from io import StringIO
 from pathlib import Path
 
 from ..adb.connector import ADBConnector
@@ -13,6 +16,43 @@ from ..core import MacroExecutor, Macro, MacroAction
 from ..core.macro import validate_random_wait_range
 from ..tools import TemplateManager
 from .dialogs import CoordinatePicker, RegionPicker, SwipePicker
+
+
+class _ExecutionOutput:
+    """Route concurrent executor output to the console of its own device tab."""
+
+    def __init__(self, fallback):
+        self.fallback = fallback
+        self.buffers = {}
+
+    def write(self, text):
+        return self.buffers.get(threading.get_ident(), self.fallback).write(text)
+
+    def flush(self):
+        self.buffers.get(threading.get_ident(), self.fallback).flush()
+
+    def __getattr__(self, name):
+        return getattr(self.fallback, name)
+
+
+_output_lock = threading.Lock()
+
+
+@contextmanager
+def capture_execution_output():
+    with _output_lock:
+        if not isinstance(sys.stdout, _ExecutionOutput):
+            sys.stdout = _ExecutionOutput(sys.stdout)
+        router = sys.stdout
+        buffer = StringIO()
+        router.buffers[threading.get_ident()] = buffer
+    try:
+        yield buffer
+    finally:
+        with _output_lock:
+            del router.buffers[threading.get_ident()]
+            if not router.buffers and sys.stdout is router:
+                sys.stdout = router.fallback
 
 
 class CollapsibleFrame(ttk.Frame):
@@ -53,10 +93,25 @@ class CollapsibleFrame(ttk.Frame):
 
 
 class MacroCreatorGUI:
-    def __init__(self, root):
+    def __init__(self, root, tab_host=None):
         self.root = root
-        self.root.title("BlueStacks Macro Creator")
-        self.root.geometry("850x900")
+        self.tab_host = tab_host or self
+        if tab_host is None:
+            self.root.title("BlueStacks Macro Creator")
+            self.root.geometry("850x900")
+            self.root.columnconfigure(0, weight=1)
+            self.root.rowconfigure(1, weight=1)
+            toolbar = ttk.Frame(root)
+            toolbar.grid(row=0, column=0, sticky=(tk.W, tk.E))
+            ttk.Button(toolbar, text="+ New Device Tab", command=self.add_device_tab).pack(
+                side=tk.LEFT, padx=5, pady=5)
+            self.notebook = ttk.Notebook(root)
+            self.notebook.grid(row=1, column=0, sticky=(tk.W, tk.E, tk.N, tk.S))
+            self.sessions = []
+        self.tab_frame = ttk.Frame(self.tab_host.notebook)
+        self.tab_host.sessions.append(self)
+        self.tab_host.notebook.add(self.tab_frame, text=f"Device {len(self.tab_host.sessions)}")
+        self.tab_host.notebook.select(self.tab_frame)
         
         # Initialize components
         self.adb = ADBConnector("127.0.0.1:5555")
@@ -70,14 +125,18 @@ class MacroCreatorGUI:
         # populate template list now that widgets exist
         self.refresh_template_list()
         
+    def add_device_tab(self):
+        """Create an independent editor and executor for another device."""
+        return MacroCreatorGUI(self.root, tab_host=self.tab_host)
+
     def setup_ui(self):
         """Setup the main UI"""
         # Scroll the page rather than squeezing the expanded sections.
-        self.page_canvas = tk.Canvas(self.root, highlightthickness=0)
+        self.page_canvas = tk.Canvas(self.tab_frame, highlightthickness=0)
         self.page_canvas.grid(row=0, column=0, sticky=(tk.W, tk.E, tk.N, tk.S))
-        vertical = ttk.Scrollbar(self.root, orient=tk.VERTICAL, command=self.page_canvas.yview)
+        vertical = ttk.Scrollbar(self.tab_frame, orient=tk.VERTICAL, command=self.page_canvas.yview)
         vertical.grid(row=0, column=1, sticky=(tk.N, tk.S))
-        horizontal = ttk.Scrollbar(self.root, orient=tk.HORIZONTAL, command=self.page_canvas.xview)
+        horizontal = ttk.Scrollbar(self.tab_frame, orient=tk.HORIZONTAL, command=self.page_canvas.xview)
         horizontal.grid(row=1, column=0, sticky=(tk.W, tk.E))
         self.page_canvas.configure(yscrollcommand=vertical.set, xscrollcommand=horizontal.set)
         self.page_content = ttk.Frame(self.page_canvas, padding="10")
@@ -89,8 +148,8 @@ class MacroCreatorGUI:
         main_frame = self.page_content
         
         # Configure grid weights
-        self.root.columnconfigure(0, weight=1)
-        self.root.rowconfigure(0, weight=1)
+        self.tab_frame.columnconfigure(0, weight=1)
+        self.tab_frame.rowconfigure(0, weight=1)
         main_frame.columnconfigure(1, weight=1)
         # Keep sections at their natural height; spare window space belongs below them.
         main_frame.rowconfigure(5, weight=1)
@@ -134,6 +193,8 @@ class MacroCreatorGUI:
 
     def scroll_page(self, event):
         """Route wheel gestures to the page without stealing nested widget scrolling."""
+        if self.tab_host.notebook.select() != str(self.tab_frame):
+            return
         widget = event.widget
         if widget.winfo_toplevel() != self.root:
             return
@@ -424,6 +485,9 @@ class MacroCreatorGUI:
     
     def connect_device(self):
         """Connect to BlueStacks"""
+        if self.is_executing:
+            messagebox.showwarning("Macro Running", "Stop this tab's macro before changing its connection")
+            return
         device = self.device_combo.get()
         self.adb = ADBConnector(device)
         
@@ -431,6 +495,7 @@ class MacroCreatorGUI:
         if self.adb.connect():
             self.executor = MacroExecutor(self.adb)
             self.status_label.config(text="Connected", foreground="green")
+            self.tab_host.notebook.tab(self.tab_frame, text=device)
             self.log("✓ Connected successfully")
             self.refresh_macro_list()
             self.refresh_template_list()
@@ -846,37 +911,27 @@ class MacroCreatorGUI:
     
     def _execute_macro_thread(self, loop):
         """Execute macro in separate thread"""
-        import sys
-        from io import StringIO
-        
         try:
-            # Capture executor output to avoid direct GUI updates from thread
-            old_stdout = sys.stdout
-            sys.stdout = StringIO()
-            
-            self.log("▶ Starting loop execution..." if loop else "▶ Executing macro...")
-            success = self.executor.execute_macro(
-                self.current_macro, loop=loop, stop_event=self.execution_stop_event
-            )
-            if self.execution_stop_event.is_set():
-                self.log("⏹ Execution stopped")
-            elif success:
-                self.log("✓ Execution completed")
-            else:
-                self.log("✗ Execution failed")
-
-            # Get captured output
-            output = sys.stdout.getvalue()
-            if output:
-                self.log(output)
+            with capture_execution_output() as output:
+                self.log("▶ Starting loop execution..." if loop else "▶ Executing macro...")
+                success = self.executor.execute_macro(
+                    self.current_macro, loop=loop, stop_event=self.execution_stop_event
+                )
+                if self.execution_stop_event.is_set():
+                    self.log("⏹ Execution stopped")
+                elif success:
+                    self.log("✓ Execution completed")
+                else:
+                    self.log("✗ Execution failed")
+                if output.getvalue():
+                    self.log(output.getvalue())
         except Exception as e:
             self.log(f"✗ Execution error: {str(e)}")
             import traceback
             self.log(traceback.format_exc())
         finally:
-            sys.stdout = old_stdout
             self.is_executing = False
-    
+
     def stop_execution(self):
         """Stop macro execution"""
         if self.is_executing:

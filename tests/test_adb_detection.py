@@ -17,7 +17,9 @@ def test_connect(message, expected):
         adb = ADBConnector()
         assert adb.connect() is expected
         assert adb.connected is expected
-        assert run.call_count == 3
+        assert [call.args[0] for call in run.call_args_list] == [
+            ["adb", "start-server"], ["adb", "connect", adb.device_id]
+        ]
 
 
 def test_adb_failures_and_commands():
@@ -156,3 +158,11 @@ def test_fallback_opencv_error_returns_no_match(tmp_path):
     cv2.imwrite(str(path), image)
     with patch('cv2.matchTemplate', side_effect=cv2.error('bad input')):
         assert ImageDetector().find_image(image, str(path)) is None
+
+
+
+def test_connect_and_refresh_do_not_restart_shared_adb_server():
+    with patch('subprocess.run', return_value=Mock(stdout='connected')) as run:
+        ADBConnector('device-one').connect()
+        ADBConnector.list_devices(scan_ports=False)
+    assert not any(call.args[0] == ['adb', 'kill-server'] for call in run.call_args_list)

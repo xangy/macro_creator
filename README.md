@@ -37,7 +37,7 @@ Select a saved macro and click **Load** to open it. Selecting an action does not
 
 **Stop** signals cancellation. Fixed and random waits and image-search retry delays wake immediately; remaining actions and loop iterations are skipped. An ADB command, screenshot capture, image computation, or OCR call already in progress must return before the worker exits. Another run cannot start while that worker is active.
 
-Device discovery scans localhost ports 5555 through 6000 inclusive, attempts `adb connect` on open ports, and reads `adb devices`. The device selector also allows typing an address. Discovery and connection restart the shared ADB server, so they can affect other ADB sessions.
+Device discovery scans localhost ports 5555 through 6000 inclusive, attempts `adb connect` on open ports, and reads `adb devices`. The device selector also allows typing an address. Discovery and connection start the shared ADB server if needed without restarting it, preserving other device sessions.
 
 ## Template images and paths
 
@@ -164,3 +164,5 @@ The suite covers ADB discovery and commands, macro data and persistence, every a
 Pytest measures line and branch coverage across the package, requires at least 95% combined coverage, and writes a browsable report to `htmlcov/index.html`. Reports are ignored by Git. Use `uv sync` to install the development dependencies before running the suite. Local macros are optional; export tests always include a generated fixture.
 
 These tests do not verify live BlueStacks interaction, OCR recognition accuracy, or visual GUI rendering. The image-timeout and ADB failure behaviors documented above are characterized without changing them.
+
+Use **+ New Device Tab** to open another independent connection and macro editor. Select a different device in each tab, connect, and load or create its macro. Tabs can execute concurrently; each Stop button affects only its own tab. Saved macros and image templates are shared across tabs.

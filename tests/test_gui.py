@@ -14,7 +14,7 @@ from bluestacks_macro.gui.dialogs import CoordinatePicker, RegionPicker, SwipePi
 @pytest.fixture
 def gui():
     with ExitStack() as stack:
-        for name in ('Frame', 'Label', 'Button', 'Entry', 'Combobox', 'Scrollbar', 'Checkbutton'):
+        for name in ('Frame', 'Label', 'Button', 'Entry', 'Combobox', 'Scrollbar', 'Checkbutton', 'Notebook'):
             stack.enter_context(patch('bluestacks_macro.gui.main.ttk.' + name, side_effect=lambda *a, **k: MagicMock()))
         for name in ('Listbox', 'Text', 'Toplevel', 'Canvas', 'BooleanVar'):
             stack.enter_context(patch('bluestacks_macro.gui.main.tk.' + name, side_effect=lambda *a, **k: MagicMock()))
@@ -23,6 +23,7 @@ def gui():
         stack.enter_context(patch('bluestacks_macro.gui.main.ADBConnector.list_devices', return_value=[]))
         stack.enter_context(patch('bluestacks_macro.gui.main.scrolledtext.ScrolledText', side_effect=lambda *a, **k: MagicMock()))
         app = MacroCreatorGUI(MagicMock())
+        app.notebook.select.return_value = str(app.tab_frame)
         app.adb = Mock(connected=True)
         app.adb.capture_screenshot.return_value = np.zeros((20, 30, 3), np.uint8)
         yield app
@@ -461,3 +462,98 @@ def test_page_wheel_ignores_dialogs_and_zero_delta(gui):
     widget.winfo_class.return_value = 'TLabel'
     gui.scroll_page(SimpleNamespace(widget=widget, delta=0))
     gui.page_canvas.yview_scroll.assert_not_called()
+
+
+
+def test_device_tabs_keep_independent_editors_and_connections(gui):
+    other = gui.add_device_tab()
+    assert gui.sessions == [gui, other]
+    assert other.tab_host is gui
+    assert other.tab_frame is not gui.tab_frame
+    assert other.adb is not gui.adb
+    gui.new_macro()
+    other.new_macro()
+    gui.current_macro.add_action(MacroAction('wait', seconds=1))
+    assert other.current_macro.actions == []
+    for app, device in [(gui, 'device-one'), (other, 'device-two')]:
+        app.device_combo.get.return_value = device
+        with patch('bluestacks_macro.gui.main.ADBConnector') as adb, patch(
+            'bluestacks_macro.gui.main.MacroExecutor'
+        ) as executor:
+            adb.return_value.connect.return_value = True
+            executor.return_value.list_macros.return_value = []
+            app.connect_device()
+            adb.assert_called_once_with(device)
+            executor.assert_called_once_with(adb.return_value)
+    assert gui.executor is not other.executor
+    gui.notebook.tab.assert_any_call(gui.tab_frame, text='device-one')
+    gui.notebook.tab.assert_any_call(other.tab_frame, text='device-two')
+
+
+def test_two_device_tabs_run_and_stop_independently(gui):
+    other = gui.add_device_tab()
+    started = [threading.Event(), threading.Event()]
+    release = threading.Event()
+    threads = []
+    for index, app in enumerate((gui, other)):
+        app.new_macro()
+        app.current_macro.add_action(MacroAction('wait', seconds=index))
+        app.executor = Mock()
+        app.log = Mock()
+        app.is_executing = True
+        app.execution_stop_event = threading.Event()
+        def execute(macro, loop, stop_event, index=index, app=app):
+            assert macro is app.current_macro
+            assert stop_event is app.execution_stop_event
+            print(f'device {index} output')
+            started[index].set()
+            assert release.wait(5)
+            return True
+        app.executor.execute_macro.side_effect = execute
+        thread = threading.Thread(target=app._execute_macro_thread, args=(False,))
+        threads.append(thread)
+        thread.start()
+    try:
+        assert all(event.wait(5) for event in started)
+        gui.stop_execution()
+        assert gui.execution_stop_event.is_set()
+        assert not other.execution_stop_event.is_set()
+    finally:
+        release.set()
+        for thread in threads:
+            thread.join(5)
+    for index, app in enumerate((gui, other)):
+        assert not app.is_executing
+        app.log.assert_any_call(f'device {index} output\n')
+        assert not any(f'device {1-index} output' in str(call) for call in app.log.call_args_list)
+
+
+def test_inactive_tabs_ignore_wheel_events(gui):
+    gui.notebook.select.return_value = 'another-tab'
+    assert gui.scroll_page(SimpleNamespace()) is None
+    gui.page_canvas.yview_scroll.assert_not_called()
+
+
+def test_running_tab_cannot_replace_connection(gui):
+    gui.is_executing = True
+    with patch('bluestacks_macro.gui.main.ADBConnector') as connector:
+        gui.connect_device()
+    connector.assert_not_called()
+
+
+def test_execution_output_routes_unrelated_writes_to_original_stream():
+    from io import StringIO
+    from bluestacks_macro.gui.main import capture_execution_output
+    import sys
+    original = StringIO()
+    with patch.object(sys, 'stdout', original):
+        with capture_execution_output() as captured:
+            thread = threading.Thread(target=lambda: print('outside executor'))
+            thread.start()
+            thread.join(5)
+            print('inside executor')
+            sys.stdout.flush()
+            assert sys.stdout.encoding == original.encoding
+        assert sys.stdout is original
+    assert original.getvalue() == 'outside executor\n'
+    assert captured.getvalue() == 'inside executor\n'

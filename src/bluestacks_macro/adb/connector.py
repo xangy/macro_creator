@@ -26,10 +26,7 @@ class ADBConnector:
     def connect(self) -> bool:
         """Connect to BlueStacks via ADB"""
         try:
-            # Kill ADB server
-            subprocess.run(["adb", "kill-server"], check=True, capture_output=True)
-
-            # Start ADB server
+            # Ensure ADB is running without interrupting other device sessions
             subprocess.run(["adb", "start-server"], check=True, capture_output=True)
             
             # Connect to BlueStacks
@@ -80,8 +77,7 @@ class ADBConnector:
         The scanning behaviour can be disabled by passing ``scan_ports=False``.
         """
         try:
-            # Ensure adb server is running (previous code killed/restarted it)
-            subprocess.run(["adb", "kill-server"], check=True, capture_output=True)
+            # Keep the shared ADB server running without interrupting other devices
             subprocess.run(["adb", "start-server"], check=True, capture_output=True)
 
             # optionally probe local BlueStacks ports before asking for device list
