@@ -1,246 +1,74 @@
-# Quick Start Guide
+# Quick Start
 
-Get up and running with BlueStacks Macro Executor in 5 minutes!
+Run all commands from the repository root. You need `uv`, a Python installation with Tkinter, and `adb` on your PATH. The project selects Python 3.11. OCR additionally needs the Tesseract executable; other actions do not.
 
-## Step 1: Install Dependencies (2 minutes)
+## Install and connect
 
-Using **uv** (recommended):
 ```bash
 uv sync
+adb version
 ```
 
-Or using pip:
-```bash
-pip install -r requirements.txt
-```
-
-## Step 2: Enable ADB in BlueStacks (1 minute)
-
-1. Open BlueStacks
-2. Click the hamburger menu (☰) in the top-right
-3. Go to **Settings**
-4. Click **Advanced**
-5. Enable **Android Debug Bridge (ADB)**
-6. Note the port (usually 5555)
-7. Restart BlueStacks if prompted
-
-## Step 3: Test Connection (1 minute)
+Start BlueStacks, enable ADB in its settings, and note the actual instance port. Replace `5555` below if necessary:
 
 ```bash
-# Test if ADB can see BlueStacks
+adb connect 127.0.0.1:5555
 adb devices
-
-# Should show something like:
-# 127.0.0.1:5555   device
-```
-
-If you see "device" next to the IP address, you're good to go!
-
-## Step 4: Launch the GUI (30 seconds)
-
-Using **uv** (recommended):
-```bash
 uv run -m bluestacks_macro
 ```
 
-Or with Python directly:
-```bash
-python macro_gui.py
-```
+`uv run bluestacks-macro` is equivalent. The entry point does not parse options; `--active` currently has no special effect.
 
-**Note:** The project uses a modular structure. The legacy files (`macro_gui.py`, `macro_executor.py`, `utilities.py`) are compatibility wrappers that import from the new `src/bluestacks_macro/` package.
+## Create a macro
 
-## Step 5: Create Your First Macro (1 minute)
+1. Select or type the device address and click **Connect**.
+2. Click **New** in **Macro Management**, then fill the name and description fields.
+3. Select `tap` in **Add Action**. Click **Capture Coordinates** and select a point on the screenshot.
+4. Click **Add Action**.
+5. Select `random_wait`, enter minimum and maximum seconds (for example, `1.5` and `3`), and click **Add Action**. Bounds must be finite and satisfy `0 <= minimum <= maximum`.
+6. Add another tap, then click **Save**.
+7. Click **Execute Once**. Use **Execute Loop** for repeated execution.
 
-### (Optional) Create a Template
-- In the GUI, use the **New** button under **Template Management** to select a region and name it.  This makes future `find_and_tap` actions easier.
+**Stop** interrupts waits and image-search retry delays, then skips remaining actions. An ADB command or computation already in progress may finish before the worker exits.
 
+To reopen a macro, select it in **Saved Macros** and click **Load**. To change an existing action, replace it or edit the JSON; selecting an action does not open an edit form.
 
-### Method 1: Using the GUI
+## Use template images
 
-1. Click **Connect** (should show "Connected" in green)
-2. Click **New** to create a macro
-3. Enter name: `test_macro`
-4. Select action: `tap`
-5. Click **Capture Coordinates** 
-6. Click on your game screen where you want to tap
-7. Click **Add Action**
-8. Add a `wait` action with 2 seconds
-9. Add another `tap` at different coordinates
-10. Click **Save**
-11. Click **▶ Execute Once**
+1. While connected, click **New** under **Template Management**.
+2. Drag a rectangle around the target on the screenshot.
+3. In the save dialog, choose a PNG path within `templates/`, for example `templates/buttons/play.png`.
+4. Add a `find_and_tap` action and click **Browse** to select that image.
+5. Check that the field contains `buttons/play.png`, then click **Add Action** and save the macro.
 
-### Method 2: Using Code
+The macro stores the relative path, including its subfolder. Browse and capture reject paths outside `templates/`. Use **Preview** to check a saved PNG. Keep the same screen resolution and appearance when running the macro.
 
-Create a file `my_first_macro.py`:
+Image actions accept a timeout and optional region. **Capture Coordinates** uses a rectangle picker when region fields are present. A region is `(x, y, width, height)` in screenshot pixels.
 
-```python
-from macro_executor import ADBConnector, MacroExecutor, Macro, MacroAction
+Currently, image timeouts and screenshot failures during image search do not fail the action, so subsequent actions may still run. See [README.md](README.md) for complete action and failure behavior.
 
-# Connect
-adb = ADBConnector("127.0.0.1:5555")
-adb.connect()
+## Export and run without the GUI
 
-# Create macro
-macro = Macro("my_first_macro", "My first automation")
-macro.add_action(MacroAction("tap", x=500, y=500))
-macro.add_action(MacroAction("wait", seconds=1))
-macro.add_action(MacroAction("tap", x=800, y=800))
-
-# Execute
-executor = MacroExecutor(adb)
-executor.execute_macro(macro)
-executor.save_macro(macro)
-
-adb.disconnect()
-```
-
-Run it:
-```bash
-python my_first_macro.py
-```
-
-### Finding Coordinates and Regions
-
-### Method 1: In GUI
-- Click "Capture Coordinates"
-- For point actions, simply click once on the game screen and the X/Y fields will populate
-- If region fields are present, drag a rectangle instead to fill X, Y, width and height automatically
-
-### Method 2: Screenshot + Image Editor
-```python
-# Take a screenshot first
-adb.capture_screenshot()
-# Opens as test_screenshot.png
-# Open in any image editor to see coordinates on hover
-```
-
-## Creating Template Images
-
-For image detection (find and click buttons):
-
-1. Take a screenshot of your game
-2. Crop the button/icon you want to detect
-3. Save it in the `templates/` folder
-4. Use filename in your macro
-
-Example:
-```python
-# Save a button as templates/start_button.png
-macro.add_action(MacroAction("find_and_tap", image="start_button.png"))
-
-# or search within a limited region of the screen
-macro.add_action(
-    MacroAction(
-        "find_and_tap",
-        image="start_button.png",
-        region=(0, 0, 800, 600),
-        timeout=15,
-    )
-)
-```
-
-## Common First Macros
-
-### Auto-Clicker
-```python
-macro = Macro("clicker", "Click same spot repeatedly")
-for i in range(10):
-    macro.add_action(MacroAction("tap", x=960, y=540))
-    macro.add_action(MacroAction("wait", seconds=0.5))
-```
-
-### Swipe Collector
-```python
-macro = Macro("swipe", "Swipe to collect items")
-for i in range(5):
-    macro.add_action(MacroAction("swipe", 
-        x1=300, y1=540, x2=1500, y2=540, duration=300))
-    macro.add_action(MacroAction("wait", seconds=1))
-```
-
-### Daily Login
-```python
-macro = Macro("login", "Collect daily rewards")
-macro.add_action(MacroAction("wait", seconds=3))
-macro.add_action(MacroAction("tap", x=960, y=700))  # Login button
-macro.add_action(MacroAction("wait", seconds=2))
-macro.add_action(MacroAction("tap", x=960, y=800))  # Claim
-macro.add_action(MacroAction("wait", seconds=1))
-macro.add_action(MacroAction("tap", x=100, y=100))  # Close
-```
-
-## Troubleshooting
-
-### Can't Connect
-```bash
-# Kill and restart ADB
-adb kill-server
-adb start-server
-adb connect 127.0.0.1:5555
-```
-
-### Wrong Port
-Check BlueStacks settings for the actual port:
-- Default: 5555
-- Multiple instances: 5555, 5565, 5575, etc.
-
-### Screenshot Not Working
-```bash
-# Test manually
-adb -s 127.0.0.1:5555 shell screencap -p > test.png
-```
-
-### Image Not Detected
-- Make sure template is in `templates/` folder
-- Try lowering threshold: `ImageDetector(threshold=0.7)`
-- Recapture template at same resolution
-
-## Next Steps
-
-1. ✅ **Run examples**: `uv run examples.py` or `python examples.py`
-2. ✅ **Create templates** for your game buttons
-3. ✅ **Build a farming macro** for resource collection
-4. ✅ **Add error handling** with wait_for_image
-5. ✅ **Loop your macro** for automation
-
-## Pro Tips
-
-- **Start simple**: Begin with coordinate-based taps
-- **Add waits**: Games need time to load
-- **Use templates**: More reliable than coordinates
-- **Test incrementally**: Build and test step by step
-- **Save often**: Don't lose your work
-- **Loop responsibly**: Add stop conditions
-
-## Need Help?
-
-1. Check `README.md` for full documentation
-2. Run `python examples.py` for working examples
-3. Read error messages carefully
-4. Test connection with `adb devices`
-
-## Quick Command Reference
+For a macro saved as `macros/first_macro.json`:
 
 ```bash
-# Using uv (recommended)
-uv sync                          # Install dependencies
-uv run macro_gui.py              # Run GUI
-uv run examples.py               # Run examples
-
-# Using Python directly
-python macro_gui.py              # Run GUI
-python examples.py               # Run examples
-
-# ADB commands
-adb devices                      # Test connection
-adb -s 127.0.0.1:5555 shell screencap -p > screenshot.png  # Take screenshot
-adb kill-server                  # Restart ADB
-adb start-server
+uv run export-macro macros/first_macro.json first_macro.py
+./first_macro.py 127.0.0.1:5555
 ```
 
----
+A saved name also works: `uv run export-macro first_macro first_macro.py`.
 
-**You're ready to automate! 🚀**
+The installed command is `.venv/bin/export-macro`. With the virtual environment activated, use `export-macro` directly. Generated scripts still require the app's Python environment, ADB, and template images. They remember the template directory from export time; override it with `--templates-dir /path/to/templates` when exporting or running.
 
-Start with the GUI, experiment with different actions, and build up to complex macros.
+## Check problems
+
+```bash
+adb devices
+adb -s 127.0.0.1:5555 exec-out screencap -p > test_screenshot.png
+uv run python -c "import tkinter; print(tkinter.TkVersion)"
+uv run python -m pytest
+```
+
+Use the instance's actual address for the screenshot command. The GUI's **Test Screenshot** button also saves `test_screenshot.png`. Calling `capture_screenshot()` in Python returns an image array; it does not save a local file automatically.
+
+See [DEBUGGING.md](DEBUGGING.md) for device discovery, OCR, image matching, logging, and export troubleshooting. Back up `macros/` and `templates/` separately; Git ignores both directories.

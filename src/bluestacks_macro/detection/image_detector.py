@@ -10,13 +10,19 @@ import numpy as np
 class ImageDetector:
     """Handles image detection and template matching"""
     
-    def __init__(self, threshold: float = 0.7):
+    def __init__(self, threshold: float = 0.85, strict_mode: bool = True):
         """
         Initialize image detector
         Args:
-            threshold: Matching confidence threshold (0-1)
+            threshold: Template matching confidence threshold (0-1). Default 0.85 for strict mode.
+            strict_mode: If True, use stricter matching criteria to avoid UI overlay false positives
         """
         self.threshold = threshold
+        self.strict_mode = strict_mode
+        # Stricter Lowe's ratio test for feature matching (0.7 instead of 0.75)
+        self.lowe_ratio = 0.70 if strict_mode else 0.75
+        # Minimum inliers required for homography (increased from 4 to 6 for stricter validation)
+        self.min_matches = 6 if strict_mode else 4
     
     def find_image(
         self,
@@ -54,21 +60,22 @@ class ImageDetector:
             kp2, des2 = orb.detectAndCompute(gray_screenshot, None)
 
             good_matches = []
+            knn_matches = []
             if des1 is not None and des2 is not None:
-                # matcher and Lowe's ratio test
+                # matcher and Lowe's ratio test (stricter in strict_mode)
                 matcher = cv2.BFMatcher(cv2.NORM_HAMMING, crossCheck=False)
                 knn_matches = matcher.knnMatch(des1, des2, k=2)
                 for m, n in knn_matches:
-                    if m.distance < 0.75 * n.distance:
+                    if m.distance < self.lowe_ratio * n.distance:
                         good_matches.append(m)
             
-            # If enough ORB matches, use homography
-            if len(good_matches) >= 4:
+            # If enough ORB matches, use homography with strict validation
+            if len(good_matches) >= self.min_matches:
                 src_pts = np.float32([kp1[m.queryIdx].pt for m in good_matches]).reshape(-1, 1, 2)
                 dst_pts = np.float32([kp2[m.trainIdx].pt for m in good_matches]).reshape(-1, 1, 2)
                 M, mask = cv2.findHomography(src_pts, dst_pts, cv2.RANSAC, 5.0)
                 
-                if M is not None:
+                if M is not None and self._validate_homography(M):
                     h_t, w_t = gray_template.shape
                     corners = np.float32([[0, 0], [w_t, 0], [w_t, h_t], [0, h_t]]).reshape(-1, 1, 2)
                     transformed = cv2.perspectiveTransform(corners, M)
@@ -76,14 +83,16 @@ class ImageDetector:
                     center_x = int(center[0] + x_off)
                     center_y = int(center[1] + y_off)
                     confidence = len(good_matches) / max(len(knn_matches), 1)
-                    print(f"✓ Image found at ({center_x}, {center_y}) with confidence {confidence:.2f}")
+                    print(f"✓ Image found at ({center_x}, {center_y}) with confidence {confidence:.2f} (ORB + homography)")
                     return center_x, center_y, confidence
+                elif M is None:
+                    print(f"⚠ Homography computation failed with {len(good_matches)} matches")
+                else:
+                    print(f"⚠ Homography validation failed (unrealistic transformation)")
 
-            # Fallback to template matching if ORB insufficient (low matches, no descriptors, or homography failed)
-            if len(good_matches) < 4:
-                print(f"⚠ Low ORB matches ({len(good_matches)}); using fallback template matching")
-            else:
-                print("⚠ Homography failed; using fallback template matching")
+            # Fallback to template matching if ORB insufficient
+            if len(good_matches) < self.min_matches:
+                print(f"⚠ Insufficient ORB matches ({len(good_matches)}/{self.min_matches}); using fallback template matching")
                 
             try:
                 result = cv2.matchTemplate(gray_screenshot, gray_template, cv2.TM_CCOEFF_NORMED)
@@ -92,10 +101,10 @@ class ImageDetector:
                     h_t, w_t = gray_template.shape
                     center_x = int(max_loc[0] + w_t // 2 + x_off)
                     center_y = int(max_loc[1] + h_t // 2 + y_off)
-                    print(f"✓ Fallback matched at ({center_x}, {center_y}) confidence {max_val:.2f}")
+                    print(f"✓ Fallback matched at ({center_x}, {center_y}) confidence {max_val:.2f} (template matching)")
                     return center_x, center_y, max_val
                 else:
-                    print(f"✗ Fallback match failed (best confidence {max_val:.2f})")
+                    print(f"✗ Fallback match failed (best confidence {max_val:.2f}, threshold {self.threshold:.2f})")
                     return None
             except Exception as e:
                 print(f"✗ Fallback matching error: {e}")
@@ -104,6 +113,48 @@ class ImageDetector:
         except Exception as e:
             print(f"✗ Image detection error: {e}")
             return None
+    
+    def _validate_homography(self, M: np.ndarray, max_scale_deviation: float = 0.3, max_shear: float = 0.2) -> bool:
+        """
+        Validate that a homography matrix represents a reasonable transformation.
+        Rejects transformations with excessive scaling, rotation, or shear that suggest
+        the match is a false positive due to UI overlays or clutter.
+        
+        Args:
+            M: Homography matrix (3x3)
+            max_scale_deviation: Max allowed scaling deviation from 1.0 (0.3 = ±30%)
+            max_shear: Max allowed shear component (0.2 = 20%)
+        
+        Returns: True if transformation is reasonable, False if suspicious
+        """
+        try:
+            # Extract components from homography matrix
+            # M = [[a, b, tx], [c, d, ty], [e, f, 1]]
+            a, b = M[0, 0], M[0, 1]
+            c, d = M[1, 0], M[1, 1]
+            
+            # Calculate scale factors
+            scale_x = np.sqrt(a**2 + c**2)
+            scale_y = np.sqrt(b**2 + d**2)
+            
+            # Check for extreme scaling (template much larger/smaller than expected)
+            if scale_x < (1.0 - max_scale_deviation) or scale_x > (1.0 + max_scale_deviation):
+                print(f"  ✗ Homography rejected: X-scale {scale_x:.2f} exceeds bounds")
+                return False
+            if scale_y < (1.0 - max_scale_deviation) or scale_y > (1.0 + max_scale_deviation):
+                print(f"  ✗ Homography rejected: Y-scale {scale_y:.2f} exceeds bounds")
+                return False
+            
+            # Check for excessive shear
+            shear = abs(b) + abs(c)
+            if shear > max_shear:
+                print(f"  ✗ Homography rejected: Shear {shear:.2f} exceeds maximum {max_shear}")
+                return False
+            
+            return True
+        except Exception as e:
+            print(f"  ✗ Homography validation error: {e}")
+            return False
     
     def find_all_images(self, screenshot: np.ndarray, template_path: str) -> List[Tuple[int, int, float]]:
         """Find all occurrences of template image in screenshot"""

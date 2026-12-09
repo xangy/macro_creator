@@ -48,17 +48,19 @@ dependencies = [
 [project.optional-dependencies]
 dev = [
     "pytest>=7.0",
+    "pytest-cov>=4.1,<7",
     "black>=23.0",
     "ruff>=0.1.0",
 ]
 
 [project.scripts]
-bluestacks-macro-gui = "bluestacks_macro:MacroCreatorGUI"
-bluestacks-macro-cli = "bluestacks_macro.__main__:main"
+bluestacks-macro = "bluestacks_macro.__main__:main"
+export-macro = "bluestacks_macro.exporter:main"
 
 [dependency-groups]
 dev = [
     "pytest>=7.0",
+    "pytest-cov>=4.1,<7",
     "black>=23.0",
     "ruff>=0.1.0",
 ]
@@ -71,3 +73,14 @@ target-version = ["py38", "py39", "py310", "py311", "py312"]
 line-length = 100
 target-version = "py38"
 select = ["E", "F", "W"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "--cov=bluestacks_macro --cov-branch --cov-report=term-missing --cov-report=html --cov-fail-under=95"
+
+[tool.coverage.run]
+source = ["bluestacks_macro"]
+branch = true
+
+[tool.coverage.report]
+show_missing = true

@@ -1,3 +1,0 @@
-[console_scripts]
-bluestacks-macro-cli = bluestacks_macro.__main__:main
-bluestacks-macro-gui = bluestacks_macro:MacroCreatorGUI

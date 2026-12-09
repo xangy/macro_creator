@@ -4,7 +4,7 @@ Fluent interface for building macros
 
 from typing import Optional, Tuple
 
-from ..core.macro import Macro, MacroAction
+from ..core.macro import Macro, MacroAction, validate_random_wait_range
 
 
 class MacroBuilder:
@@ -28,6 +28,14 @@ class MacroBuilder:
         self.macro.add_action(MacroAction("wait", seconds=seconds))
         return self
     
+    def random_wait(self, min_seconds: float, max_seconds: float) -> 'MacroBuilder':
+        """Wait a random number of seconds within the supplied range."""
+        minimum, maximum = validate_random_wait_range(min_seconds, max_seconds)
+        self.macro.add_action(MacroAction(
+            "random_wait", min_seconds=minimum, max_seconds=maximum
+        ))
+        return self
+
     def swipe(self, x1: int, y1: int, x2: int, y2: int, duration: int = 300) -> 'MacroBuilder':
         """Add swipe action"""
         self.macro.add_action(MacroAction("swipe", x1=x1, y1=y1, x2=x2, y2=y2, duration=duration))

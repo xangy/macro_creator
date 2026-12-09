@@ -10,15 +10,53 @@ from pathlib import Path
 
 from ..adb.connector import ADBConnector
 from ..core import MacroExecutor, Macro, MacroAction
+from ..core.macro import validate_random_wait_range
 from ..tools import TemplateManager
 from .dialogs import CoordinatePicker, RegionPicker
+
+
+class CollapsibleFrame(ttk.Frame):
+    """A collapsible frame widget that can expand/collapse its content"""
+    
+    def __init__(self, parent, title="", **kwargs):
+        super().__init__(parent, **kwargs)
+        
+        self.is_expanded = True
+        self.title = title
+        
+        # Header frame with expand/collapse button
+        self.header = ttk.Frame(self)
+        self.header.pack(fill=tk.X, padx=0, pady=0)
+        
+        # Toggle button
+        self.toggle_btn = ttk.Button(self.header, text="▼", width=2, 
+                                     command=self.toggle)
+        self.toggle_btn.pack(side=tk.LEFT, padx=5, pady=5)
+        
+        # Title label
+        ttk.Label(self.header, text=title, font=("TkDefaultFont", 10, "bold")).pack(side=tk.LEFT, padx=5)
+        
+        # Content frame with padding
+        self.content = ttk.Frame(self)
+        self.content.pack(fill=tk.BOTH, expand=True, padx=5, pady=5)
+    
+    def toggle(self):
+        """Toggle the visibility of the content frame"""
+        self.is_expanded = not self.is_expanded
+        if self.is_expanded:
+            self.content.pack(fill=tk.BOTH, expand=True, padx=5, pady=5)
+            self.toggle_btn.config(text="▼")
+        else:
+            self.content.pack_forget()
+            self.toggle_btn.config(text="▶")
+        self.update_idletasks()
 
 
 class MacroCreatorGUI:
     def __init__(self, root):
         self.root = root
         self.root.title("BlueStacks Macro Creator")
-        self.root.geometry("1000x700")
+        self.root.geometry("850x900")
         
         # Initialize components
         self.adb = ADBConnector("127.0.0.1:5555")
@@ -70,41 +108,45 @@ class MacroCreatorGUI:
         
     def setup_connection_frame(self, parent):
         """Setup connection controls"""
-        frame = ttk.LabelFrame(parent, text="Connection", padding="5")
+        frame = CollapsibleFrame(parent, title="Connection")
         frame.grid(row=0, column=0, columnspan=2, sticky=(tk.W, tk.E), pady=5)
         
-        ttk.Label(frame, text="Device:").grid(row=0, column=0, padx=5)
+        ttk.Label(frame.content, text="Device:").grid(row=0, column=0, padx=5)
         
-        self.device_entry = ttk.Entry(frame, width=20)
-        self.device_entry.insert(0, "127.0.0.1:5555")
-        self.device_entry.grid(row=0, column=1, padx=5)
+        self.device_combo = ttk.Combobox(frame.content, width=20, state="readonly")
+        self.device_combo.grid(row=0, column=1, padx=5)
         
-        self.connect_btn = ttk.Button(frame, text="Connect", command=self.connect_device)
-        self.connect_btn.grid(row=0, column=2, padx=5)
+        ttk.Button(frame.content, text="Refresh", command=self.refresh_devices).grid(row=0, column=2, padx=5)
         
-        self.status_label = ttk.Label(frame, text="Disconnected", foreground="red")
-        self.status_label.grid(row=0, column=3, padx=5)
+        self.connect_btn = ttk.Button(frame.content, text="Connect", command=self.connect_device)
+        self.connect_btn.grid(row=0, column=3, padx=5)
         
-        ttk.Button(frame, text="Test Screenshot", command=self.test_screenshot).grid(row=0, column=4, padx=5)
+        self.status_label = ttk.Label(frame.content, text="Disconnected", foreground="red")
+        self.status_label.grid(row=0, column=4, padx=5)
+        
+        ttk.Button(frame.content, text="Test Screenshot", command=self.test_screenshot).grid(row=0, column=5, padx=5)
+        
+        # Initialize device list
+        self.refresh_devices()
         
     def setup_macro_frame(self, parent):
         """Setup macro management controls"""
-        frame = ttk.LabelFrame(parent, text="Macro Management", padding="5")
+        frame = CollapsibleFrame(parent, title="Macro Management")
         frame.grid(row=1, column=0, sticky=(tk.W, tk.E, tk.N, tk.S), pady=5, padx=(0, 5))
         
         # Macro list
-        ttk.Label(frame, text="Saved Macros:").grid(row=0, column=0, sticky=tk.W, pady=5)
+        ttk.Label(frame.content, text="Saved Macros:").grid(row=0, column=0, sticky=tk.W, pady=5)
         
-        self.macro_listbox = tk.Listbox(frame, height=10)
+        self.macro_listbox = tk.Listbox(frame.content, height=20)
         self.macro_listbox.grid(row=1, column=0, sticky=(tk.W, tk.E, tk.N, tk.S), pady=5)
         self.macro_listbox.bind('<<ListboxSelect>>', self.on_macro_select)
         
-        scrollbar = ttk.Scrollbar(frame, orient=tk.VERTICAL, command=self.macro_listbox.yview)
+        scrollbar = ttk.Scrollbar(frame.content, orient=tk.VERTICAL, command=self.macro_listbox.yview)
         scrollbar.grid(row=1, column=1, sticky=(tk.N, tk.S))
         self.macro_listbox.configure(yscrollcommand=scrollbar.set)
         
         # Macro buttons
-        btn_frame = ttk.Frame(frame)
+        btn_frame = ttk.Frame(frame.content)
         btn_frame.grid(row=2, column=0, columnspan=2, pady=5)
         
         ttk.Button(btn_frame, text="New", command=self.new_macro).pack(side=tk.LEFT, padx=2)
@@ -113,33 +155,33 @@ class MacroCreatorGUI:
         ttk.Button(btn_frame, text="Delete", command=self.delete_macro).pack(side=tk.LEFT, padx=2)
         
         # Macro info
-        ttk.Label(frame, text="Macro Name:").grid(row=3, column=0, sticky=tk.W, pady=5)
-        self.macro_name_entry = ttk.Entry(frame)
+        ttk.Label(frame.content, text="Macro Name:").grid(row=3, column=0, sticky=tk.W, pady=(5, 2))
+        self.macro_name_entry = ttk.Entry(frame.content)
         self.macro_name_entry.grid(row=4, column=0, columnspan=2, sticky=(tk.W, tk.E), pady=2)
         
-        ttk.Label(frame, text="Description:").grid(row=5, column=0, sticky=tk.W, pady=5)
-        self.macro_desc_text = tk.Text(frame, height=3, width=30)
+        ttk.Label(frame.content, text="Description:").grid(row=5, column=0, sticky=tk.W, pady=(5, 2))
+        self.macro_desc_text = tk.Text(frame.content, height=2, width=30)
         self.macro_desc_text.grid(row=6, column=0, columnspan=2, sticky=(tk.W, tk.E), pady=2)
         
-        frame.columnconfigure(0, weight=1)
-        frame.rowconfigure(1, weight=1)
+        frame.content.columnconfigure(0, weight=1)
+        frame.content.rowconfigure(1, weight=1)
         
     def setup_actions_frame(self, parent):
         """Setup actions list"""
-        frame = ttk.LabelFrame(parent, text="Macro Actions", padding="5")
+        frame = CollapsibleFrame(parent, title="Macro Actions")
         frame.grid(row=1, column=1, sticky=(tk.W, tk.E, tk.N, tk.S), pady=5)
         
         # Actions list
-        self.actions_listbox = tk.Listbox(frame, height=15)
+        self.actions_listbox = tk.Listbox(frame.content, height=15)
         self.actions_listbox.grid(row=0, column=0, sticky=(tk.W, tk.E, tk.N, tk.S), pady=5)
         self.actions_listbox.bind('<<ListboxSelect>>', self.on_action_select)
         
-        scrollbar = ttk.Scrollbar(frame, orient=tk.VERTICAL, command=self.actions_listbox.yview)
+        scrollbar = ttk.Scrollbar(frame.content, orient=tk.VERTICAL, command=self.actions_listbox.yview)
         scrollbar.grid(row=0, column=1, sticky=(tk.N, tk.S))
         self.actions_listbox.configure(yscrollcommand=scrollbar.set)
         
         # Action buttons
-        btn_frame = ttk.Frame(frame)
+        btn_frame = ttk.Frame(frame.content)
         btn_frame.grid(row=1, column=0, columnspan=2, pady=5)
         
         ttk.Button(btn_frame, text="↑", command=self.move_action_up, width=3).pack(side=tk.LEFT, padx=2)
@@ -147,21 +189,21 @@ class MacroCreatorGUI:
         ttk.Button(btn_frame, text="Delete", command=self.delete_action).pack(side=tk.LEFT, padx=2)
         ttk.Button(btn_frame, text="Clear All", command=self.clear_actions).pack(side=tk.LEFT, padx=2)
         
-        frame.columnconfigure(0, weight=1)
-        frame.rowconfigure(0, weight=1)
+        frame.content.columnconfigure(0, weight=1)
+        frame.content.rowconfigure(0, weight=1)
         
     def setup_editor_frame(self, parent):
         """Setup action editor"""
-        frame = ttk.LabelFrame(parent, text="Add Action", padding="5")
+        frame = CollapsibleFrame(parent, title="Add Action")
         # place editor under actions column only
         frame.grid(row=2, column=1, sticky=(tk.W, tk.E, tk.N, tk.S), pady=5)
         
         # Action type selector
-        ttk.Label(frame, text="Action Type:").grid(row=0, column=0, sticky=tk.W, padx=5, pady=5)
+        ttk.Label(frame.content, text="Action Type:").grid(row=0, column=0, sticky=tk.W, padx=5, pady=5)
         
-        self.action_type = ttk.Combobox(frame, width=20, state='readonly')
+        self.action_type = ttk.Combobox(frame.content, width=20, state='readonly')
         self.action_type['values'] = [
-            'tap', 'swipe', 'wait', 'type', 'find_and_tap',
+            'tap', 'swipe', 'wait', 'random_wait', 'type', 'find_and_tap',
             'wait_for_image', 'check_text', 'screenshot'
         ]
         self.action_type.current(0)
@@ -169,14 +211,14 @@ class MacroCreatorGUI:
         self.action_type.bind('<<ComboboxSelected>>', self.on_action_type_change)
         
         # Dynamic parameter frame
-        self.param_frame = ttk.Frame(frame)
+        self.param_frame = ttk.Frame(frame.content)
         self.param_frame.grid(row=1, column=0, columnspan=4, sticky=(tk.W, tk.E), padx=5, pady=5)
         
         # Add button
-        ttk.Button(frame, text="Add Action", command=self.add_action).grid(row=2, column=0, columnspan=2, pady=5)
+        ttk.Button(frame.content, text="Add Action", command=self.add_action).grid(row=2, column=0, columnspan=2, pady=5)
         
         # Capture coordinates button
-        ttk.Button(frame, text="Capture Coordinates", command=self.capture_coordinates).grid(row=2, column=2, pady=5, padx=5)
+        ttk.Button(frame.content, text="Capture Coordinates", command=self.capture_coordinates).grid(row=2, column=2, pady=5, padx=5)
         
         # Initialize parameter fields
         self.param_widgets = {}
@@ -184,48 +226,48 @@ class MacroCreatorGUI:
         
     def setup_control_frame(self, parent):
         """Setup execution controls"""
-        frame = ttk.LabelFrame(parent, text="Execution", padding="5")
+        frame = CollapsibleFrame(parent, title="Execution")
         frame.grid(row=3, column=0, columnspan=2, sticky=(tk.W, tk.E), pady=5)
         
-        ttk.Button(frame, text="▶ Execute Once", command=self.execute_macro, width=15).pack(side=tk.LEFT, padx=5)
-        ttk.Button(frame, text="🔄 Execute Loop", command=self.execute_macro_loop, width=15).pack(side=tk.LEFT, padx=5)
-        ttk.Button(frame, text="⏹ Stop", command=self.stop_execution, width=15).pack(side=tk.LEFT, padx=5)
+        ttk.Button(frame.content, text="▶ Execute Once", command=self.execute_macro, width=15).pack(side=tk.LEFT, padx=5)
+        ttk.Button(frame.content, text="🔄 Execute Loop", command=self.execute_macro_loop, width=15).pack(side=tk.LEFT, padx=5)
+        ttk.Button(frame.content, text="⏹ Stop", command=self.stop_execution, width=15).pack(side=tk.LEFT, padx=5)
         
         self.loop_var = tk.BooleanVar()
-        ttk.Checkbutton(frame, text="Loop Mode", variable=self.loop_var).pack(side=tk.LEFT, padx=5)
+        ttk.Checkbutton(frame.content, text="Loop Mode", variable=self.loop_var).pack(side=tk.LEFT, padx=5)
         
     def setup_console_frame(self, parent):
         """Setup console output"""
-        frame = ttk.LabelFrame(parent, text="Console", padding="5")
+        frame = CollapsibleFrame(parent, title="Console")
         frame.grid(row=4, column=0, columnspan=2, sticky=(tk.W, tk.E, tk.N, tk.S), pady=5)
         
-        self.console = scrolledtext.ScrolledText(frame, height=8, state='disabled')
+        self.console = scrolledtext.ScrolledText(frame.content, height=8, state='disabled')
         self.console.pack(fill=tk.BOTH, expand=True)
         
-        ttk.Button(frame, text="Clear Console", command=self.clear_console).pack(pady=5)
+        ttk.Button(frame.content, text="Clear Console", command=self.clear_console).pack(pady=5)
         
         parent.rowconfigure(4, weight=1)
         
     def setup_template_frame(self, parent):
         """Setup template management controls"""
-        frame = ttk.LabelFrame(parent, text="Template Management", padding="5")
+        frame = CollapsibleFrame(parent, title="Template Management")
         frame.grid(row=2, column=0, sticky=(tk.W, tk.E, tk.N, tk.S), pady=5, padx=(0,5))
 
-        ttk.Label(frame, text="Templates:").grid(row=0, column=0, sticky=tk.W, pady=5)
-        self.template_listbox = tk.Listbox(frame, height=6)
+        ttk.Label(frame.content, text="Templates:").grid(row=0, column=0, sticky=tk.W, pady=5)
+        self.template_listbox = tk.Listbox(frame.content, height=6)
         self.template_listbox.grid(row=1, column=0, sticky=(tk.W, tk.E, tk.N, tk.S), pady=5)
-        scrollbar = ttk.Scrollbar(frame, orient=tk.VERTICAL, command=self.template_listbox.yview)
+        scrollbar = ttk.Scrollbar(frame.content, orient=tk.VERTICAL, command=self.template_listbox.yview)
         scrollbar.grid(row=1, column=1, sticky=(tk.N, tk.S))
         self.template_listbox.configure(yscrollcommand=scrollbar.set)
 
-        btn_frame = ttk.Frame(frame)
+        btn_frame = ttk.Frame(frame.content)
         btn_frame.grid(row=2, column=0, columnspan=2, pady=5)
         ttk.Button(btn_frame, text="New", command=self.capture_template).pack(side=tk.LEFT, padx=2)
         ttk.Button(btn_frame, text="Preview", command=self.preview_template).pack(side=tk.LEFT, padx=2)
         ttk.Button(btn_frame, text="Delete", command=self.delete_template).pack(side=tk.LEFT, padx=2)
 
-        frame.columnconfigure(0, weight=1)
-        frame.rowconfigure(1, weight=1)
+        frame.content.columnconfigure(0, weight=1)
+        frame.content.rowconfigure(1, weight=1)
 
     def on_action_type_change(self, event):
         """Update parameter fields based on action type"""
@@ -251,6 +293,10 @@ class MacroCreatorGUI:
         elif action_type == 'wait':
             self.add_param_field("seconds", "Seconds:", 0, default="1")
             
+        elif action_type == 'random_wait':
+            self.add_param_field("min_seconds", "Minimum seconds:", 0, default="1")
+            self.add_param_field("max_seconds", "Maximum seconds:", 1, default="3")
+
         elif action_type == 'type':
             self.add_param_field("text", "Text:", 0, widget_type="entry")
             
@@ -303,17 +349,20 @@ class MacroCreatorGUI:
         filename = filedialog.askopenfilename(
             title="Select Image",
             filetypes=[("Image files", "*.png *.jpg *.jpeg"), ("All files", "*.*")],
-            initialdir="templates"
+            initialdir=str(self.template_mgr.templates_dir.resolve())
         )
         if filename:
-            # Get just the filename, not full path
-            filename = Path(filename).name
+            try:
+                filename = self.template_mgr.relative_path(filename)
+            except ValueError as exc:
+                messagebox.showerror("Invalid Template Path", str(exc))
+                return
             self.param_widgets[param_name].delete(0, tk.END)
             self.param_widgets[param_name].insert(0, filename)
     
     def connect_device(self):
         """Connect to BlueStacks"""
-        device = self.device_entry.get()
+        device = self.device_combo.get()
         self.adb = ADBConnector(device)
         
         self.log("Connecting to BlueStacks...")
@@ -331,6 +380,25 @@ class MacroCreatorGUI:
                                "Make sure:\n"
                                "1. BlueStacks is running\n"
                                "2. ADB is enabled in Settings > Advanced")
+    
+    def refresh_devices(self):
+        """Refresh the list of available devices.
+
+        This method now triggers a quick scan of the default BlueStacks ports so
+        that devices appear in the combobox without needing a manual ``adb
+        connect``.  The underlying helper still returns the normal device list
+        once scanning is complete.
+        """
+        devices = ADBConnector.list_devices()
+        self.log(f"device refresh returned: {devices}")
+        if devices:
+            self.device_combo['values'] = devices
+            if not self.device_combo.get():  # If no device selected, select first one
+                self.device_combo.set(devices[0])
+        else:
+            self.device_combo['values'] = ["127.0.0.1:5555"]  # Default fallback
+            self.device_combo.set("127.0.0.1:5555")
+            self.log("No devices found, using default BlueStacks address")
     
     def test_screenshot(self):
         """Test screenshot capture"""
@@ -379,6 +447,7 @@ class MacroCreatorGUI:
         self.log(f"✓ Macro saved: {self.current_macro.name}")
         self.refresh_macro_list()
         messagebox.showinfo("Success", f"Macro '{self.current_macro.name}' saved successfully")
+
     
     def load_macro(self):
         """Load selected macro"""
@@ -445,16 +514,29 @@ class MacroCreatorGUI:
 
         # Use region picker to select area for template
         def region_callback(x, y, w, h):
-            # ask for name
-            from tkinter import simpledialog
-            name = simpledialog.askstring("Template Name", "Enter name for template (no extension):")
-            if not name:
+            filename = filedialog.asksaveasfilename(
+                title="Save Template",
+                initialdir=str(self.template_mgr.templates_dir.resolve()),
+                defaultextension=".png",
+                filetypes=[("PNG image", "*.png")],
+            )
+            if not filename:
                 self.log("⚠ Template creation cancelled")
                 return
-            success = self.template_mgr.capture_template(self.adb, name, (x, y, w, h))
+            try:
+                relative_path = self.template_mgr.relative_path(filename)
+                if Path(relative_path).suffix.lower() != ".png":
+                    raise ValueError("Save templates as PNG images.")
+                name = relative_path[:-4]
+                success = self.template_mgr.capture_template(self.adb, name, (x, y, w, h))
+            except (ValueError, OSError) as exc:
+                messagebox.showerror("Template Save Failed", str(exc))
+                return
             if success:
                 self.log(f"✓ Template '{name}' created")
                 self.refresh_template_list()
+            else:
+                messagebox.showerror("Template Save Failed", "Could not save the template image.")
         RegionPicker(self.root, screenshot, region_callback)
 
     def preview_template(self):
@@ -510,7 +592,7 @@ class MacroCreatorGUI:
                 except ValueError:
                     messagebox.showwarning("Invalid Value", f"{name} must be a number")
                     return
-            elif name == "seconds":
+            elif name in ("seconds", "min_seconds", "max_seconds"):
                 try:
                     value = float(value)
                 except ValueError:
@@ -530,6 +612,13 @@ class MacroCreatorGUI:
                 region_vals["region_h"],
             )
         
+        if action_type == "random_wait":
+            try:
+                validate_random_wait_range(params["min_seconds"], params["max_seconds"])
+            except ValueError as exc:
+                messagebox.showwarning("Invalid Wait Range", str(exc))
+                return
+
         # Create and add action
         action = MacroAction(action_type, **params)
         self.current_macro.add_action(action)
@@ -637,6 +726,9 @@ class MacroCreatorGUI:
     
     def execute_macro(self):
         """Execute current macro once"""
+        if self.is_executing:
+            return
+
         if not self.current_macro or not self.current_macro.actions:
             messagebox.showwarning("No Actions", "Macro has no actions to execute")
             return
@@ -645,6 +737,7 @@ class MacroCreatorGUI:
             messagebox.showwarning("Not Connected", "Please connect to BlueStacks first")
             return
         
+        self.execution_stop_event = threading.Event()
         self.is_executing = True
         thread = threading.Thread(target=self._execute_macro_thread, args=(False,))
         thread.daemon = True
@@ -652,6 +745,9 @@ class MacroCreatorGUI:
     
     def execute_macro_loop(self):
         """Execute current macro in loop"""
+        if self.is_executing:
+            return
+
         if not self.current_macro or not self.current_macro.actions:
             messagebox.showwarning("No Actions", "Macro has no actions to execute")
             return
@@ -660,6 +756,7 @@ class MacroCreatorGUI:
             messagebox.showwarning("Not Connected", "Please connect to BlueStacks first")
             return
         
+        self.execution_stop_event = threading.Event()
         self.is_executing = True
         thread = threading.Thread(target=self._execute_macro_thread, args=(True,))
         thread.daemon = True
@@ -675,18 +772,17 @@ class MacroCreatorGUI:
             old_stdout = sys.stdout
             sys.stdout = StringIO()
             
-            if loop:
-                self.log("▶ Starting loop execution...")
-                iteration = 0
-                while self.is_executing:
-                    iteration += 1
-                    self.log(f"\n🔄 Loop iteration {iteration}")
-                    self.executor.execute_macro(self.current_macro, loop=False)
-            else:
-                self.log("▶ Executing macro...")
-                self.executor.execute_macro(self.current_macro, loop=False)
+            self.log("▶ Starting loop execution..." if loop else "▶ Executing macro...")
+            success = self.executor.execute_macro(
+                self.current_macro, loop=loop, stop_event=self.execution_stop_event
+            )
+            if self.execution_stop_event.is_set():
+                self.log("⏹ Execution stopped")
+            elif success:
                 self.log("✓ Execution completed")
-            
+            else:
+                self.log("✗ Execution failed")
+
             # Get captured output
             output = sys.stdout.getvalue()
             if output:
@@ -701,8 +797,9 @@ class MacroCreatorGUI:
     
     def stop_execution(self):
         """Stop macro execution"""
-        self.is_executing = False
-        self.log("⏹ Execution stopped")
+        if self.is_executing:
+            self.execution_stop_event.set()
+            self.log("⏹ Stopping execution...")
     
     def refresh_macro_list(self):
         """Refresh list of saved macros"""

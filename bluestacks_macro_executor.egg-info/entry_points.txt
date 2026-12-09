@@ -1,2 +1,0 @@
-[console_scripts]
-bluestacks-macro-gui = macro_gui:main

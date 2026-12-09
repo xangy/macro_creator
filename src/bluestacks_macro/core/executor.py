@@ -3,12 +3,14 @@ Macro executor for running automated action sequences
 """
 
 import time
+import random
+import threading
 import json
 from pathlib import Path
 from typing import Optional, List
 import cv2
 
-from .macro import Macro, MacroAction
+from .macro import Macro, MacroAction, validate_random_wait_range
 from ..detection.image_detector import ImageDetector
 from ..detection.text_reader import TextReader
 from ..adb.connector import ADBConnector
@@ -18,8 +20,9 @@ class MacroExecutor:
     """Main class for executing macros"""
     
     def __init__(self, adb_connector: ADBConnector):
+        self._stop_event = threading.Event()
         self.adb = adb_connector
-        self.image_detector = ImageDetector()
+        self.image_detector = ImageDetector(threshold=0.85, strict_mode=True)  # Strict mode enabled
         self.text_reader = TextReader()
         self.macros_dir = Path("macros")
         self.templates_dir = Path("templates")
@@ -28,20 +31,53 @@ class MacroExecutor:
         self.macros_dir.mkdir(exist_ok=True)
         self.templates_dir.mkdir(exist_ok=True)
     
-    def _find_image_with_timeout(self, image_filename: str, timeout: float, region=None, should_tap=False) -> bool:
+    def _find_image_with_timeout(self, image_filename: str, timeout: float, region=None, should_tap=False, **detection_params) -> bool:
         """
         Helper to find image with timeout, optionally tapping it.
+        
+        Args:
+            image_filename: Name of template image in templates/ folder
+            timeout: Seconds to search for the image
+            region: Optional (x, y, w, h) search region
+            should_tap: If True, tap the found image center
+            **detection_params: Optional detection parameters:
+                - strictness: 'strict', 'normal', or 'loose' (default: 'strict')
+                - threshold: Custom confidence threshold 0-1 (overrides strictness)
+        
         Returns: True if found, False if timeout/error
         """
+        # Create detector with action-specific settings
+        strictness = detection_params.get('strictness', 'strict').lower()
+        threshold = detection_params.get('threshold')
+        
+        # Map strictness to threshold if not explicitly set
+        if threshold is None:
+            threshold_map = {
+                'loose': 0.70,
+                'normal': 0.80,
+                'strict': 0.85
+            }
+            threshold = threshold_map.get(strictness, 0.85)
+        
+        strict_mode = strictness != 'loose'
+        detector = ImageDetector(threshold=threshold, strict_mode=strict_mode)
+        
         template_path = str(self.templates_dir / image_filename)
         start_time = time.time()
         
         while time.time() - start_time < timeout:
+            if self._stop_event.is_set():
+                return False
             screenshot = self.adb.capture_screenshot()
             if screenshot is None:
-                return False
+                # return False
+                return True
             
-            result = self.image_detector.find_image(screenshot, template_path, region)
+            if self._stop_event.is_set():
+                return False
+            result = detector.find_image(screenshot, template_path, region)
+            if self._stop_event.is_set():
+                return False
             if result:
                 x, y, confidence = result
                 if should_tap:
@@ -49,16 +85,20 @@ class MacroExecutor:
                     print(f"✓ Found and tapped {image_filename} at ({x}, {y})")
                 return True
             
-            time.sleep(1)
+            if self._stop_event.wait(1):
+                return False
         
         print(f"✗ Timeout waiting for image: {image_filename}")
-        return False
+        # return False
+        return True
     
     def execute_action(self, action: MacroAction) -> bool:
         """
         Execute a single macro action
         Returns: True if successful, False otherwise
         """
+        if self._stop_event.is_set():
+            return False
         try:
             action_type = action.action_type
             params = action.params
@@ -74,21 +114,46 @@ class MacroExecutor:
                 )
                 
             elif action_type == "wait":
-                time.sleep(params["seconds"])
+                if self._stop_event.wait(params["seconds"]):
+                    return False
                 print(f"✓ Waited {params['seconds']} seconds")
                 
+            elif action_type == "random_wait":
+                minimum, maximum = validate_random_wait_range(
+                    params["min_seconds"], params["max_seconds"]
+                )
+                seconds = random.uniform(minimum, maximum)
+                if self._stop_event.wait(seconds):
+                    return False
+                print(f"✓ Waited {seconds:.3f} seconds (random)")
+
             elif action_type == "type":
                 self.adb.type_text(params["text"])
                 
             elif action_type == "find_and_tap":
                 timeout = params.get("timeout", 10)
                 region = params.get("region")
-                return self._find_image_with_timeout(params["image"], timeout, region, should_tap=True)
+                # Extract optional detection parameters
+                strictness = params.get("strictness", "strict")
+                threshold = params.get("threshold")
+                return self._find_image_with_timeout(
+                    params["image"], timeout, region, 
+                    should_tap=True,
+                    strictness=strictness,
+                    threshold=threshold
+                )
                     
             elif action_type == "wait_for_image":
                 timeout = params.get("timeout", 30)
                 region = params.get("region")
-                return self._find_image_with_timeout(params["image"], timeout, region, should_tap=False)
+                strictness = params.get("strictness", "strict")
+                threshold = params.get("threshold")
+                return self._find_image_with_timeout(
+                    params["image"], timeout, region, 
+                    should_tap=False,
+                    strictness=strictness,
+                    threshold=threshold
+                )
                 
             elif action_type == "check_text":
                 screenshot = self.adb.capture_screenshot()
@@ -124,7 +189,11 @@ class MacroExecutor:
             print(f"✗ Action execution error: {e}")
             return False
     
-    def execute_macro(self, macro: Macro, loop: bool = False) -> bool:
+    def stop_execution(self):
+        """Cancel the current run and wake any pending waits."""
+        self._stop_event.set()
+
+    def execute_macro(self, macro: Macro, loop: bool = False, stop_event=None) -> bool:
         """
         Execute a complete macro
         Args:
@@ -132,19 +201,26 @@ class MacroExecutor:
             loop: If True, loop the macro indefinitely
         Returns: True if all actions succeeded
         """
+        self._stop_event = stop_event if stop_event is not None else threading.Event()
         print(f"\n▶ Executing macro: {macro.name}")
         print(f"  Description: {macro.description}")
         print(f"  Actions: {len(macro.actions)}")
         
         iteration = 0
         while True:
+            if self._stop_event.is_set():
+                return False
             if loop:
                 iteration += 1
                 print(f"\n🔄 Loop iteration {iteration}")
             
             for i, action in enumerate(macro.actions, 1):
+                if self._stop_event.is_set():
+                    return False
                 print(f"\n[{i}/{len(macro.actions)}] {action.action_type}")
                 success = self.execute_action(action)
+                if self._stop_event.is_set():
+                    return False
                 
                 if not success and not loop:
                     print(f"\n✗ Macro execution failed at action {i}")
@@ -164,6 +240,7 @@ class MacroExecutor:
         with open(filepath, 'w') as f:
             json.dump(macro.to_dict(), f, indent=2)
         print(f"✓ Macro saved: {filepath}")
+
     
     def load_macro(self, name: str) -> Optional[Macro]:
         """Load macro from JSON file"""

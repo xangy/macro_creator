@@ -16,6 +16,13 @@ class TemplateManager:
         self.templates_dir = Path(templates_dir)
         self.templates_dir.mkdir(exist_ok=True)
     
+    def relative_path(self, filepath: str) -> str:
+        """Return a selected file's path relative to the template directory."""
+        try:
+            return Path(filepath).resolve().relative_to(self.templates_dir.resolve()).as_posix()
+        except ValueError as exc:
+            raise ValueError("Choose a file inside the templates folder.") from exc
+
     def capture_template(
         self, 
         adb: ADBConnector, 
@@ -39,17 +46,28 @@ class TemplateManager:
             screenshot = screenshot[y:y+h, x:x+w]
         
         # Save template
+        # allow subfolder paths in name
         filepath = self.templates_dir / f"{name}.png"
-        cv2.imwrite(str(filepath), screenshot)
+        self.relative_path(filepath)
+        # ensure parent directories exist
+        filepath.parent.mkdir(parents=True, exist_ok=True)
+        if not cv2.imwrite(str(filepath), screenshot):
+            return False
         print(f"✓ Template saved: {filepath}")
         return True
     
     def list_templates(self) -> List[str]:
-        """List all available templates"""
-        return [f.stem for f in self.templates_dir.glob("*.png")]
+        """List all available templates (relative paths without .png)
+        Supports nested folders under templates_dir.
+        """
+        templates: List[str] = []
+        for f in self.templates_dir.rglob("*.png"):
+            rel = f.relative_to(self.templates_dir).with_suffix("")
+            templates.append(rel.as_posix())
+        return sorted(templates)
     
     def delete_template(self, name: str) -> bool:
-        """Delete a template"""
+        """Delete a template (name may include subfolders)"""
         filepath = self.templates_dir / f"{name}.png"
         if filepath.exists():
             filepath.unlink()

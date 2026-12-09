@@ -1,0 +1,286 @@
+from contextlib import ExitStack
+import threading
+from types import SimpleNamespace
+from unittest.mock import MagicMock, Mock, patch
+import numpy as np
+import pytest
+
+from bluestacks_macro.core.macro import Macro, MacroAction
+from bluestacks_macro.gui.main import MacroCreatorGUI, CollapsibleFrame
+from bluestacks_macro.gui.dialogs import CoordinatePicker, RegionPicker
+
+
+@pytest.fixture
+def gui():
+    with ExitStack() as stack:
+        for name in ('Frame', 'Label', 'Button', 'Entry', 'Combobox', 'Scrollbar', 'Checkbutton'):
+            stack.enter_context(patch('bluestacks_macro.gui.main.ttk.' + name, side_effect=lambda *a, **k: MagicMock()))
+        for name in ('Listbox', 'Text', 'Toplevel', 'Canvas', 'BooleanVar'):
+            stack.enter_context(patch('bluestacks_macro.gui.main.tk.' + name, side_effect=lambda *a, **k: MagicMock()))
+        stack.enter_context(patch('bluestacks_macro.gui.main.CollapsibleFrame', side_effect=lambda *a, **k: MagicMock()))
+        stack.enter_context(patch('bluestacks_macro.gui.main.messagebox'))
+        stack.enter_context(patch('bluestacks_macro.gui.main.ADBConnector.list_devices', return_value=[]))
+        stack.enter_context(patch('bluestacks_macro.gui.main.scrolledtext.ScrolledText', side_effect=lambda *a, **k: MagicMock()))
+        app = MacroCreatorGUI(MagicMock())
+        app.adb = Mock(connected=True)
+        app.adb.capture_screenshot.return_value = np.zeros((20, 30, 3), np.uint8)
+        yield app
+
+
+def fields(gui, values):
+    gui.param_widgets = {name: Mock() for name in values}
+    for name, value in values.items():
+        gui.param_widgets[name].get.return_value = str(value)
+
+
+@pytest.mark.parametrize('kind,values', [
+    ('tap', {'x': '1', 'y': '2', 'duration': ''}),
+    ('swipe', dict(x1=1, y1=2, x2=3, y2=4, duration=300)),
+    ('wait', {'seconds': '.5'}), ('random_wait', dict(min_seconds=1, max_seconds=3)),
+    ('type', {'text': 'hello'}),
+    ('find_and_tap', dict(image='nested/play.png', timeout=3, region_x=1, region_y=2, region_w=3, region_h=4)),
+    ('wait_for_image', dict(image='a.png', timeout='', region_x='')),
+    ('check_text', {'text': 'victory'}), ('screenshot', {'filename': 'capture.png'}),
+])
+def test_editor_creates_each_supported_action(gui, kind, values):
+    gui.action_type.get.return_value = kind
+    gui.on_action_type_change(None)
+    assert gui.param_widgets
+    fields(gui, values)
+    gui.new_macro()
+    gui.add_action()
+    action = gui.current_macro.actions[0]
+    assert action.action_type == kind
+    if 'image' in values:
+        assert action.params['image'] == values['image']
+    if 'region_w' in values:
+        assert action.params['region'] == (1, 2, 3, 4)
+    assert kind in gui.format_action(action)
+
+
+@pytest.mark.parametrize('values', [{'x': ''}, {'x': 'bad'}, {'seconds': 'bad'}])
+def test_invalid_editor_fields_do_not_add_actions(gui, values):
+    gui.new_macro()
+    fields(gui, values)
+    gui.add_action()
+    assert gui.current_macro.actions == []
+
+
+def test_macro_management_and_reordering(gui, tmp_path):
+    gui.save_macro()
+    gui.executor = Mock()
+    gui.executor.list_macros.return_value = ['saved']
+    gui.new_macro()
+    gui.macro_name_entry.get.return_value = 'saved'
+    gui.macro_desc_text.get.return_value = ' description '
+    gui.save_macro()
+    gui.executor.save_macro.assert_called_once_with(gui.current_macro)
+    assert gui.current_macro.description == 'description'
+    gui.current_macro.actions = [MacroAction('wait', seconds=1), MacroAction('tap', x=1, y=2)]
+    gui.actions_listbox.curselection.return_value = (1,)
+    gui.move_action_up()
+    assert gui.current_macro.actions[0].action_type == 'tap'
+    gui.actions_listbox.curselection.return_value = (0,)
+    gui.move_action_down()
+    assert gui.current_macro.actions[1].action_type == 'tap'
+    gui.delete_action()
+    assert len(gui.current_macro.actions) == 1
+    gui.executor.load_macro.return_value = gui.current_macro
+    gui.macro_listbox.curselection.return_value = (0,)
+    gui.macro_listbox.get.return_value = 'saved'
+    gui.load_macro()
+    gui.refresh_actions_list()
+    assert gui.actions_listbox.insert.called
+    (tmp_path / 'macros').mkdir(exist_ok=True)
+    saved = tmp_path / 'macros/saved.json'
+    saved.write_text('{}')
+    gui.delete_macro()
+    assert not saved.exists()
+    gui.clear_actions()
+    assert not gui.current_macro.actions
+    gui.on_macro_select(None)
+    gui.on_action_select(None)
+    for method in (gui.load_macro, gui.delete_macro):
+        gui.macro_listbox.curselection.return_value = ()
+        method()
+    gui.actions_listbox.curselection.return_value = ()
+    for method in (gui.move_action_up, gui.move_action_down, gui.delete_action):
+        method()
+    gui.executor = None
+    gui.refresh_macro_list()
+    gui.save_macro()
+    gui.macro_listbox.curselection.return_value = (0,)
+    gui.load_macro()
+    gui.current_macro = None
+    gui.add_action()
+
+
+def test_connection_screenshots_and_log(gui):
+    with patch('bluestacks_macro.gui.main.ADBConnector') as connector:
+        connector.return_value.connect.return_value = False
+        gui.connect_device()
+        connector.return_value.connect.return_value = True
+        with patch('bluestacks_macro.gui.main.MacroExecutor') as executor:
+            executor.return_value.list_macros.return_value = []
+            gui.connect_device()
+            assert gui.executor is executor.return_value
+    gui.adb = Mock(connected=True)
+    gui.adb.capture_screenshot.return_value = np.zeros((5, 5, 3), np.uint8)
+    gui.test_screenshot()
+    gui.adb.capture_screenshot.return_value = None
+    gui.test_screenshot()
+    gui.adb.connected = False
+    gui.test_screenshot()
+    with patch('bluestacks_macro.gui.main.ADBConnector.list_devices', return_value=['device']):
+        gui.device_combo.get.return_value = ''
+        gui.refresh_devices()
+        gui.device_combo.set.assert_called_with('device')
+    gui.root.after.side_effect = lambda delay, callback: callback()
+    gui.log('hello')
+    gui.console.insert.assert_called_with('end', 'hello\n')
+    gui.root.after.side_effect = RuntimeError('closed')
+    gui.log('fallback')
+    gui.clear_console()
+    gui.console.delete.assert_called_with(1.0, 'end')
+
+
+def test_capture_and_browse_nested_templates(gui, tmp_path):
+    target = tmp_path / 'templates/buttons/play.png'
+    with patch('bluestacks_macro.gui.main.RegionPicker', side_effect=lambda root, image, cb: cb(1, 2, 3, 4)), patch('bluestacks_macro.gui.main.filedialog.asksaveasfilename', return_value=str(target)):
+        gui.capture_template()
+    assert target.is_file()
+    fields(gui, {'image': ''})
+    with patch('bluestacks_macro.gui.main.filedialog.askopenfilename', return_value=str(target)):
+        gui.browse_image('image')
+    gui.param_widgets['image'].insert.assert_called_with(0, 'buttons/play.png')
+    with patch('bluestacks_macro.gui.main.filedialog.askopenfilename', return_value=str(tmp_path / 'outside.png')):
+        gui.browse_image('image')
+    gui.template_listbox.curselection.return_value = (0,)
+    gui.template_listbox.get.return_value = 'buttons/play'
+    with patch.object(gui.template_mgr, 'preview_template') as preview:
+        gui.preview_template()
+        preview.assert_called_once_with('buttons/play')
+    gui.delete_template()
+    assert not target.exists()
+    gui.template_listbox.curselection.return_value = ()
+    gui.preview_template()
+    gui.delete_template()
+
+
+@pytest.mark.parametrize('filename', ['', 'outside.png', 'templates/a.jpg'])
+def test_capture_invalid_or_cancelled(gui, filename):
+    with patch('bluestacks_macro.gui.main.RegionPicker', side_effect=lambda root, image, cb: cb(0, 0, 3, 4)), patch('bluestacks_macro.gui.main.filedialog.asksaveasfilename', return_value=filename):
+        gui.capture_template()
+    assert gui.template_mgr.list_templates() == []
+
+
+def test_coordinate_picking_and_missing_screenshots(gui):
+    for names, picker, coords in [(['x', 'y'], 'CoordinatePicker', (3, 4)),
+                                  (['region_x', 'region_y', 'region_w', 'region_h'], 'RegionPicker', (1, 2, 3, 4))]:
+        fields(gui, dict.fromkeys(names, ''))
+        with patch('bluestacks_macro.gui.main.' + picker, side_effect=lambda root, image, cb: cb(*coords)):
+            gui.capture_coordinates()
+        for name, value in zip(names, coords):
+            gui.param_widgets[name].insert.assert_called_with(0, str(value))
+    gui.on_coordinates_selected(1)
+    gui.adb.capture_screenshot.return_value = None
+    gui.capture_coordinates()
+    gui.capture_template()
+    gui.adb.connected = False
+    gui.capture_coordinates()
+    gui.capture_template()
+
+
+@pytest.mark.parametrize('loop', [False, True])
+def test_execution_controls_and_worker(gui, loop):
+    start = gui.execute_macro_loop if loop else gui.execute_macro
+    start()  # empty macro
+    gui.new_macro()
+    gui.current_macro.add_action(MacroAction('wait', seconds=0))
+    gui.adb.connected = False
+    start()
+    gui.adb.connected = True
+    gui.executor = Mock()
+    with patch('bluestacks_macro.gui.main.threading.Thread') as thread:
+        start()
+        thread.return_value.start.assert_called_once()
+        start()  # already active
+        assert thread.call_count == 1
+    gui.stop_execution()
+    gui._execute_macro_thread(loop)
+    assert not gui.is_executing
+    for success in (True, False):
+        gui.execution_stop_event = threading.Event()
+        def execute(*args, **kwargs):
+            print('executor output')
+            return success
+        gui.executor.execute_macro.side_effect = execute
+        gui._execute_macro_thread(loop)
+        assert not gui.is_executing
+    gui.executor.execute_macro.side_effect = RuntimeError('failed')
+    gui._execute_macro_thread(loop)
+    assert not gui.is_executing
+
+
+@pytest.mark.parametrize('shape', [(10, 20, 3), (900, 1600, 3)])
+def test_dialog_coordinates_and_region_selection(gui, shape):
+    with patch('PIL.ImageTk.PhotoImage'):
+        callback = Mock()
+        point = CoordinatePicker(gui.root, np.zeros(shape, np.uint8), callback)
+        point.on_click(SimpleNamespace(x=10, y=20))
+        callback.assert_called_once_with(int(10 * point.scale), int(20 * point.scale))
+        region = RegionPicker(gui.root, np.zeros(shape, np.uint8), callback)
+        region.on_move(SimpleNamespace(x=0, y=0))
+        region.on_release(SimpleNamespace(x=0, y=0))
+        region.on_button_press(SimpleNamespace(x=30, y=40))
+        region.on_move(SimpleNamespace(x=10, y=20))
+        region.on_move(SimpleNamespace(x=10, y=20))
+        region.on_release(SimpleNamespace(x=10, y=20))
+        expected = tuple(int(v * region.scale) for v in (10, 20, 20, 20))
+        assert region.current_coords == expected
+        region.on_confirm()
+        callback.assert_called_with(*expected)
+        region.on_cancel()
+        assert region.current_coords is None
+        region.on_confirm()
+
+
+def test_collapsible_frame(gui):
+    frame = Mock(is_expanded=True)
+    CollapsibleFrame.toggle(frame)
+    assert not frame.is_expanded
+    frame.content.pack_forget.assert_called_once()
+    CollapsibleFrame.toggle(frame)
+    assert frame.is_expanded
+    frame.content.pack.assert_called_once()
+
+
+def test_gui_entry_point():
+    from bluestacks_macro import __main__
+    with patch.object(__main__.tk, 'Tk') as root, patch.object(__main__, 'MacroCreatorGUI') as gui:
+        __main__.main()
+        gui.assert_called_once_with(root.return_value)
+        root.return_value.mainloop.assert_called_once()
+
+
+def test_collapsible_frame_constructor(gui):
+    # Replace only the native Tk initialization; exercise the frame's own setup.
+    with patch.object(CollapsibleFrame.__mro__[1], '__init__', return_value=None):
+        frame = CollapsibleFrame(gui.root, title='Templates')
+        assert frame.title == 'Templates'
+        assert frame.is_expanded
+        frame.content.pack.assert_called_once()
+
+
+def test_module_and_compatibility_entrypoints(monkeypatch):
+    import runpy
+    from pathlib import Path
+    monkeypatch.delitem(__import__('sys').modules, 'bluestacks_macro.__main__', raising=False)
+    with patch('tkinter.Tk'), patch('bluestacks_macro.gui.MacroCreatorGUI') as gui:
+        runpy.run_module('bluestacks_macro.__main__', run_name='__main__')
+        gui.assert_called_once()
+    with patch('bluestacks_macro.exporter.main', return_value=0) as export:
+        with pytest.raises(SystemExit) as error:
+            runpy.run_path(str(Path(__file__).resolve().parents[1] / 'export_macro.py'), run_name='__main__')
+        assert error.value.code == 0
+        export.assert_called_once()

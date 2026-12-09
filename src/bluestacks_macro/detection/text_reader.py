@@ -18,7 +18,7 @@ class TextReader:
             self.pytesseract = pytesseract
             self.available = True
         except ImportError:
-            print("⚠ pytesseract not available. Install with: pip install pytesseract")
+            print("⚠ pytesseract not available. Install dependencies via `uv sync` (pytesseract will be included)")
             self.available = False
     
     def read_text(self, screenshot: np.ndarray, region: Optional[Tuple[int, int, int, int]] = None) -> str:

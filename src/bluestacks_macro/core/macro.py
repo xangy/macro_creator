@@ -1,5 +1,6 @@
 """Core macro data structures."""
 
+import math
 from typing import Dict, List
 
 
@@ -55,3 +56,13 @@ class Macro:
     
     def __repr__(self):
         return f"Macro({self.name}, {len(self.actions)} actions)"
+
+
+def validate_random_wait_range(min_seconds: float, max_seconds: float):
+    """Validate and normalize the bounds of a random wait in seconds."""
+    minimum, maximum = float(min_seconds), float(max_seconds)
+    if not (math.isfinite(minimum) and math.isfinite(maximum)):
+        raise ValueError("Wait bounds must be finite numbers.")
+    if not 0 <= minimum <= maximum:
+        raise ValueError("Wait bounds must satisfy 0 <= minimum <= maximum.")
+    return minimum, maximum

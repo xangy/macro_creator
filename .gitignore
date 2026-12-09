@@ -27,5 +27,13 @@ test_screenshot.png
 macros/
 templates/
 
-# uv
-uv.lock
+# Generated packaging artifacts
+build/
+dist/
+*.egg-info/
+
+# Test reports
+.coverage*
+htmlcov/
+.pytest_cache/
+coverage.xml

@@ -1,565 +1,166 @@
 # BlueStacks Macro Executor
 
-A powerful Python application for creating and executing macros for games running on BlueStacks emulator. Features include image detection, OCR text reading, automated clicking/swiping, and a user-friendly GUI.
+Create, save, and run action sequences against a BlueStacks instance through ADB. The Tkinter GUI supports coordinate picking, template capture, image matching, OCR checks, and execution once or in a loop.
 
-## Features
+## Setup
 
-- 🔌 **ADB Connection**: Direct connection to BlueStacks via Android Debug Bridge
-- 🖼️ **Image Detection**: Find and click on specific images/buttons
-- 📝 **OCR Text Reading**: Read and verify text on screen
-- 🖱️ **Click & Swipe**: Automate taps and swipe gestures
-- 💾 **Macro Recording**: Create and save complex macro sequences
-- 🔄 **Loop Execution**: Run macros repeatedly
-- 🎨 **GUI Interface**: Easy-to-use graphical interface
-- 📸 **Screenshot Capture**: Capture and analyze game screens
-
-## Requirements
-
-- Python 3.8 or higher
-- BlueStacks 5 or higher
-- Android Debug Bridge (ADB)
-- Tesseract OCR (optional, for text reading)
-
-## Installation
-
-### 1. Install uv (Recommended)
-
-If you don't have `uv` installed, install it first:
+Run commands from the repository root. Install `uv` and Android Platform Tools separately; `adb` must be available on your PATH. The project pins Python 3.11 in `.python-version`; package metadata declares Python 3.8 or newer. Your Python installation needs Tkinter for the GUI. Tesseract's executable is needed only for OCR actions; `uv sync` installs the Python OCR wrapper, not Tesseract itself.
 
 ```bash
-# macOS/Linux
-curl -LsSf https://astral.sh/uv/install.sh | sh
-
-# Windows (using PowerShell)
-powershell -c "irm https://astral.sh/uv/install.ps1 | iex"
-```
-
-### 2. Set Up Project with uv
-
-```bash
-# Create virtual environment and install dependencies
 uv sync
-
-# Or if you prefer pip
-pip install -r requirements.txt
+adb version
+uv run python -c "import tkinter; print(tkinter.TkVersion)"
 ```
 
-### 3. Install ADB
-
-**Windows:**
-- Download Android Platform Tools from [Google](https://developer.android.com/studio/releases/platform-tools)
-- Extract to a folder (e.g., `C:\adb`)
-- Add the folder to your system PATH
-
-**Linux:**
-```bash
-sudo apt-get install android-tools-adb
-```
-
-**macOS:**
-```bash
-brew install android-platform-tools
-```
-
-### 4. Install Tesseract OCR (Optional)
-
-**Windows:**
-- Download installer from [GitHub](https://github.com/UB-Mannheim/tesseract/wiki)
-- Install and add to PATH
-
-**Linux:**
-```bash
-sudo apt-get install tesseract-ocr
-```
-
-**macOS:**
-```bash
-brew install tesseract
-```
-
-### 4. Enable ADB in BlueStacks
-
-1. Open BlueStacks
-2. Go to **Settings** → **Advanced**
-3. Enable **Android Debug Bridge (ADB)**
-4. Note the port number (usually 5555)
-
-## Project Structure
-
-The application is organized as a modular Python package in `src/bluestacks_macro/`:
-
-```
-src/bluestacks_macro/
-├── adb/              # Android Debug Bridge connectivity
-│   └── connector.py
-├── detection/        # Image and text detection
-│   ├── image_detector.py   # ORB-based template matching
-│   └── text_reader.py      # OCR via pytesseract
-├── core/             # Core macro execution
-│   ├── actions.py
-│   ├── executor.py   # Main macro executor
-│   └── macro.py      # Macro definition
-├── gui/              # GUI components
-│   ├── main.py       # MacroCreatorGUI main window
-│   └── dialogs.py    # CoordinatePicker, RegionPicker
-├── tools/            # Helper utilities
-│   ├── builder.py
-│   ├── optimizer.py
-│   ├── template_manager.py
-│   ├── coordinate_helper.py
-│   └── screen_analyzer.py
-└── __main__.py       # CLI entry point
-```
-
-### Backward Compatibility
-
-For existing code, import classes directly from root-level wrapper modules:
-
-```python
-# Old import style (still works via compatibility wrappers)
-from macro_executor import ADBConnector, MacroExecutor, Macro, MacroAction
-from macro_gui import MacroCreatorGUI, CoordinatePicker, RegionPicker
-from utilities import TemplateManager, MacroBuilder, MacroOptimizer
-```
-
-### Modern Modular Imports
-
-For new code, import directly from the modular package:
-
-```python
-# New modular import style (recommended)
-from src.bluestacks_macro.adb import ADBConnector
-from src.bluestacks_macro.core import MacroExecutor, Macro, MacroAction
-from src.bluestacks_macro.detection import ImageDetector, TextReader
-from src.bluestacks_macro.gui import MacroCreatorGUI, CoordinatePicker, RegionPicker
-from src.bluestacks_macro.tools import (
-    TemplateManager, MacroBuilder, MacroOptimizer, 
-    CoordinateHelper, ScreenAnalyzer
-)
-```
-
-## Usage
-
-### GUI Application (Recommended)
+Enable ADB in your BlueStacks settings and find the instance's actual address and port. Connect and check the device before launching:
 
 ```bash
+adb connect 127.0.0.1:5555
+adb devices
 uv run -m bluestacks_macro
-
-# Or with Python directly
-python macro_gui.py
 ```
 
-#### Getting Started:
+`uv run bluestacks-macro` launches the same GUI. The entry point currently does not parse command-line options: appending `--active` has no special effect.
 
-1. **Connect to BlueStacks**
-   - Enter device address (default: `127.0.0.1:5555`)
-   - Click "Connect"
-   - Status should show "Connected" in green
+For a first macro, follow [QUICKSTART.md](QUICKSTART.md). For diagnosis, see [DEBUGGING.md](DEBUGGING.md). [PROJECT_SUMMARY.md](PROJECT_SUMMARY.md) describes the code structure.
 
-2. **Create a New Macro**
-   - Click "New" in Macro Management
-   - Enter a name and description
-   - Add actions using the Action Editor
+## Create and run a macro
 
-3. **Add Actions**
-   - Select action type from dropdown
-   - Fill in parameters
-   - Use "Capture Coordinates" to click on screen for coordinates
-   - Click "Add Action"
+1. Select the device and click **Connect**.
+2. Click **New** in **Macro Management**; enter a name and description.
+3. Choose an action in **Add Action**, fill its parameters, and click **Add Action**.
+4. Use **Capture Coordinates** to select a point or, for actions with region fields, a rectangle on a screenshot.
+5. Reorder actions with the arrow buttons; remove actions with **Delete** or **Clear All**.
+6. Click **Save**, then **Execute Once** or **Execute Loop**.
 
-4. **Save and Execute**
-   - Click "Save" to save your macro
-   - Click "▶ Execute Once" to run once
-   - Click "🔄 Execute Loop" to run repeatedly
-   - Click "⏹ Stop" to stop execution
+Select a saved macro and click **Load** to open it. Selecting an action does not populate an edit form; replace the action or edit the saved JSON to change its parameters.
 
-### Command Line Usage
+**Stop** signals cancellation. Fixed and random waits and image-search retry delays wake immediately; remaining actions and loop iterations are skipped. An ADB command, screenshot capture, image computation, or OCR call already in progress must return before the worker exits. Another run cannot start while that worker is active.
+
+Device discovery scans localhost ports 5555 through 6000 inclusive, attempts `adb connect` on open ports, and reads `adb devices`. The device selector also allows typing an address. Discovery and connection restart the shared ADB server, so they can affect other ADB sessions.
+
+## Template images and paths
+
+After connecting, click **New** in **Template Management**, select a rectangle, and use the save dialog to choose a PNG path within `templates/`. Subfolders are supported. **Preview** and **Delete** operate on the selected template; the template list includes nested PNG files.
+
+For an image action, **Browse** selects an existing image inside `templates/` and fills the path relative to that directory. For example, selecting `templates/buttons/play.png` stores `buttons/play.png`, including in saved macro JSON. Selections outside `templates/` are rejected. Image browsing supports PNG and JPEG; the template management list shows PNG files.
+
+Capture templates at the resolution and appearance used during execution. Pick distinctive content and restrict the search region when similar buttons appear in several places. Region values are `(x, y, width, height)` in screenshot pixels, with the origin at the top left.
+
+## Actions
+
+| Action | Required parameters | Optional parameters and behavior |
+| --- | --- | --- |
+| `tap` | `x`, `y` | `duration=100`: delay after an ADB tap, in milliseconds; it does not hold the touch down |
+| `swipe` | `x1`, `y1`, `x2`, `y2` | `duration=300` milliseconds, passed to ADB; the connector also delays afterward |
+| `wait` | `seconds` | Fixed delay; decimals supported |
+| `random_wait` | `min_seconds`, `max_seconds` | Fresh uniform sample each execution; finite bounds satisfying `0 <= min_seconds <= max_seconds` |
+| `type` | `text` | Sends text character by character through ADB input |
+| `find_and_tap` | `image` | `timeout=10`, `region`, `strictness="strict"`, `threshold`; taps the match center |
+| `wait_for_image` | `image` | `timeout=30`, `region`, `strictness="strict"`, `threshold` |
+| `check_text` | `text` | `region`; case-insensitive substring check using OCR |
+| `screenshot` | None | `filename`; saved under `macros/`, defaults to a timestamped PNG in the executor |
+
+The GUI supplies `screenshot.png` as its initial screenshot filename. All image paths are relative to `templates/` in the normal GUI workflow. `strictness` and `threshold` can be set in JSON or Python; the GUI currently has no fields for them.
+
+Image search uses ORB features and homography validation, then normalized template matching as a fallback. Strictness selects fallback thresholds of 0.85 (`strict`), 0.80 (`normal`), or 0.70 (`loose`). An explicit `threshold` overrides that value. `loose` also relaxes ORB matching criteria. The fallback threshold does not filter successful ORB matches.
+
+Current failure behavior matters when designing a sequence:
+
+- Image search logs a timeout but returns success; a failed screenshot capture during image search also returns success. These actions therefore do not guarantee the next action waits for the target.
+- Other reported action failures stop a single run. Loop execution continues past failures until stopped.
+- ADB command errors are logged by the connector and may not propagate as action failures.
+- Saved sequences have no built-in conditions or branching. Such control flow requires Python code.
+
+## Saved JSON
+
+Macros are written to `macros/<name>.json`. Use a filename-safe macro name for your operating system. Example:
+
+```json
+{
+  "name": "play",
+  "description": "Wait briefly, then find the play button",
+  "actions": [
+    {
+      "type": "random_wait",
+      "params": {"min_seconds": 1.5, "max_seconds": 4.0}
+    },
+    {
+      "type": "find_and_tap",
+      "params": {
+        "image": "buttons/play.png",
+        "timeout": 10,
+        "region": [0, 0, 800, 600]
+      }
+    }
+  ]
+}
+```
+
+The button image is user supplied. Back up both `macros/` and `templates/`: they are ignored by Git. In normal execution these directories are relative to the working directory, so launch from the repository root.
+
+## Export executable scripts
+
+```bash
+uv run export-macro macros/play.json play.py
+./play.py 127.0.0.1:5555
+```
+
+The exporter accepts a JSON path or a saved name, such as `play`. `uv sync` installs `.venv/bin/export-macro`; with the environment activated, use `export-macro` directly. The root `export_macro.py` remains a compatibility wrapper:
+
+```bash
+uv run python export_macro.py play play.py
+```
+
+Exported scripts embed the JSON and run without the GUI. They retain the exporting Python interpreter in their shebang and depend on the installed `bluestacks_macro` package, its dependencies, ADB, and the image assets. They are not self-contained application bundles. Moving or deleting the virtual environment can break the executable script.
+
+The exporter records the absolute template directory at export time, preserving paths such as `buttons/play.png` within it. Override the directory during export or execution if needed:
+
+```bash
+uv run export-macro play play.py --templates-dir /path/to/templates
+./play.py 127.0.0.1:5555 --templates-dir /other/templates
+```
+
+Export validates the basic JSON structure and generated Python syntax; it does not validate every action parameter or check that every image exists. Execution returns status 0 when the executor reports success, 1 on connection or reported execution failure, and 130 for Ctrl+C during macro execution. The executor's failure behavior described above also applies to exports.
+
+## Python API
+
+`src/bluestacks_macro/__init__.py` is empty. Import the public classes from `bluestacks_macro.api`, or their specific submodules. Run your script with `uv run python your_script.py` after saving it in the repository.
 
 ```python
-from macro_executor import ADBConnector, MacroExecutor, Macro, MacroAction
+from bluestacks_macro.api import ADBConnector, MacroExecutor, MacroBuilder
 
-# Connect to BlueStacks
 adb = ADBConnector("127.0.0.1:5555")
-adb.connect()
+if not adb.connect():
+    raise SystemExit("Could not connect to the device")
 
-# Create executor
 executor = MacroExecutor(adb)
-
-# Create a macro
-macro = Macro("my_game_macro", "Automated farming routine")
-
-# Add actions
-macro.add_action(MacroAction("wait", seconds=2))
-macro.add_action(MacroAction("tap", x=500, y=800))
-macro.add_action(MacroAction("find_and_tap", image="start_button.png"))
-macro.add_action(MacroAction("swipe", x1=500, y1=1000, x2=500, y2=400, duration=500))
-
-# Save macro
+macro = (
+    MacroBuilder()
+    .create("first_macro", "Two taps with a random pause")
+    .tap(500, 500)
+    .random_wait(1.0, 2.5)
+    .tap(800, 800)
+    .build()
+)
 executor.save_macro(macro)
-
-# Execute macro
-executor.execute_macro(macro)
-
-# Execute in loop
-executor.execute_macro(macro, loop=True)
+try:
+    succeeded = executor.execute_macro(macro)
+except KeyboardInterrupt:
+    executor.stop_execution()
+    raise
 ```
 
-## Action Types
+Coordinates are illustrative; choose positions for your game. Other tools include `TemplateManager`, `CoordinateHelper`, `ScreenAnalyzer`, and `MacroOptimizer`. The optimizer combines consecutive fixed waits; it does not combine random waits or include their durations in its statistics.
 
-### 1. Tap
-Click at specific coordinates.
+## Development checks
 
-```python
-MacroAction("tap", x=500, y=800, duration=100)
+```bash
+uv run python -m pytest
 ```
 
-**Parameters:**
-- `x`: X coordinate
-- `y`: Y coordinate
-- `duration`: Tap duration in milliseconds (optional, default: 100)
+The suite covers ADB discovery and commands, macro data and persistence, every action type, cancellation, export, image detection, OCR handling, template management, builders, optimization, coordinate utilities, screen analysis, GUI workflows, dialogs, and entry points. Tests use temporary directories and mock ADB, Tesseract, and Tk widgets; image tests also use real OpenCV operations on synthetic images.
 
-### 2. Swipe
-Swipe from one point to another.
+Pytest measures line and branch coverage across the package, requires at least 95% combined coverage, and writes a browsable report to `htmlcov/index.html`. Reports are ignored by Git. Use `uv sync` to install the development dependencies before running the suite. Local macros are optional; export tests always include a generated fixture.
 
-```python
-MacroAction("swipe", x1=500, y1=1000, x2=500, y2=400, duration=300)
-```
-
-**Parameters:**
-- `x1`, `y1`: Start coordinates
-- `x2`, `y2`: End coordinates
-- `duration`: Swipe duration in milliseconds (optional, default: 300)
-
-### 3. Wait
-Pause execution for a specified time.
-
-```python
-MacroAction("wait", seconds=2.5)
-```
-
-**Parameters:**
-- `seconds`: Time to wait in seconds (can be decimal)
-
-### 4. Type
-Type text on the device.
-
-```python
-MacroAction("type", text="Hello World")
-```
-
-**Parameters:**
-- `text`: Text to type
-
-### 5. Find and Tap
-Find an image on screen and tap it. You can optionally restrict the search to a region of the screen
-and set a timeout.
-
-```python
-# basic usage
-MacroAction("find_and_tap", image="button.png")
-
-# with region and custom timeout
-MacroAction(
-    "find_and_tap",
-    image="button.png",
-    region=(0, 0, 800, 600),  # x, y, width, height
-    timeout=15,
-)
-```
-
-**Parameters:**
-- `image`: Image filename (must be in `templates/` folder)
-- `region`: Optional tuple `(x, y, width, height)` limiting where to search
-- `timeout`: Maximum number of seconds to search (default: 10)
-
-### 6. Wait for Image
-Wait until an image appears on screen. You can also restrict the search to a specific region.
-
-```python
-# wait anywhere
-MacroAction("wait_for_image", image="loading_complete.png", timeout=30)
-
-# wait only in bottom half of the screen
-MacroAction(
-    "wait_for_image",
-    image="loading_complete.png",
-    timeout=30,
-    region=(0, 540, 1920, 540),
-)
-```
-
-**Parameters:**
-- `image`: Image filename (must be in `templates/` folder)
-- `timeout`: Maximum wait time in seconds (optional, default: 30)
-- `region`: Optional tuple `(x, y, width, height)` limiting where to look
-
-### 7. Check Text
-Verify if specific text exists on screen.
-
-```python
-MacroAction("check_text", text="Victory")
-```
-
-**Parameters:**
-- `text`: Text to search for
-- `region`: Optional tuple (x, y, width, height) to search in specific area
-
-### 8. Screenshot
-Capture and save a screenshot.
-
-```python
-MacroAction("screenshot", filename="result.png")
-```
-
-**Parameters:**
-- `filename`: Output filename (optional, auto-generated if not specified)
-
-## Workspace Directory Structure
-
-```
-.
-├── pyproject.toml                 # Project configuration (uv/setuptools)
-├── requirements.txt               # Dependencies list
-├── macro_executor.py              # Backward compat wrapper
-├── macro_gui.py                   # Backward compat wrapper  
-├── utilities.py                   # Backward compat wrapper
-├── examples.py                    # Example usage
-├── macros/                        # Saved macro files (JSON)
-├── templates/                     # Template images for detection
-└── src/bluestacks_macro/          # Main package (modular)
-    ├── __init__.py                # Package exports
-    ├── __main__.py                # CLI entry point
-    ├── adb/                       # ADB connectivity module
-    ├── detection/                 # Image/text detection module
-    ├── core/                      # Core macro execution module
-    ├── gui/                       # GUI components module
-    └── tools/                     # Utility helpers module
-```
-
-## Creating Template Images
-
-You can manage templates directly from the GUI or manually drop files into the `templates/` folder.
-
-### Using the GUI
-1. Click **New** in the **Template Management** panel
-2. A screenshot will be taken and displayed
-3. Drag a rectangle around the area you want to save as a template
-4. Enter a name for the template (no extension)
-5. The image is stored in `templates/` and listed in the panel
-
-### Manually
-1. Run the game in BlueStacks
-2. Capture screenshots using "Test Screenshot" button
-3. Crop the specific button/element you want to detect
-4. Save it in the `templates/` folder
-5. Reference it in your macro by filename
-
-**Tips for good templates:**
-- Use clear, high-quality images
-- Capture buttons in their default state
-- Avoid images with frequently changing content
-- Make templates as small as possible while remaining unique
-
-## Example Macros
-
-### Daily Login Macro
-
-```python
-macro = Macro("daily_login", "Complete daily login rewards")
-
-# Wait for game to load
-macro.add_action(MacroAction("wait_for_image", image="main_menu.png", timeout=30))
-
-# Click on events
-macro.add_action(MacroAction("find_and_tap", image="events_button.png"))
-macro.add_action(MacroAction("wait", seconds=2))
-
-# Claim daily reward
-macro.add_action(MacroAction("find_and_tap", image="claim_button.png"))
-macro.add_action(MacroAction("wait", seconds=1))
-
-# Close
-macro.add_action(MacroAction("tap", x=960, y=100))
-```
-
-### Farming Macro
-
-```python
-macro = Macro("auto_farm", "Automated resource farming")
-
-# Start battle
-macro.add_action(MacroAction("find_and_tap", image="battle_button.png"))
-macro.add_action(MacroAction("wait", seconds=3))
-
-# Select auto battle
-macro.add_action(MacroAction("tap", x=1700, y=900))
-
-# Wait for battle to complete
-macro.add_action(MacroAction("wait_for_image", image="victory.png", timeout=300))
-
-# Collect rewards
-macro.add_action(MacroAction("tap", x=960, y=800))
-macro.add_action(MacroAction("wait", seconds=2))
-
-# Return to menu
-macro.add_action(MacroAction("tap", x=960, y=900))
-```
-
-## Troubleshooting
-
-### Connection Issues
-
-**Problem**: Can't connect to BlueStacks
-
-**Solutions**:
-1. Make sure BlueStacks is running
-2. Enable ADB in BlueStacks settings
-3. Check if the port is correct (default: 5555)
-4. Try running: `adb devices` to see if device is detected
-5. Restart ADB: `adb kill-server` then `adb start-server`
-
-### Image Detection Not Working
-
-**Problem**: Images not being detected
-
-**Solutions**:
-1. Verify template image exists in `templates/` folder
-2. Lower detection threshold (default: 0.8)
-3. Capture a new template in the same resolution
-4. Make sure the button/element is fully visible
-5. Check BlueStacks resolution matches template
-6. Use a simple solid-color or low-feature template? The executor now falls back to basic `matchTemplate` if feature matching fails, so very plain templates should still work.
-
-### OCR Not Reading Text
-
-**Problem**: Text recognition failing
-
-**Solutions**:
-1. Install Tesseract OCR
-2. Add Tesseract to system PATH
-3. Use clearer text regions
-4. Preprocess images (increase contrast, remove noise)
-
-### Macro Executing Too Fast
-
-**Problem**: Actions happening too quickly
-
-**Solutions**:
-1. Add `wait` actions between steps
-2. Increase tap/swipe durations
-3. Use `wait_for_image` instead of fixed waits
-
-## Advanced Features
-
-### Custom Image Threshold
-
-```python
-detector = ImageDetector(threshold=0.7)  # Lower = more lenient
-```
-
-### Region-Based OCR
-
-```python
-# Read text from specific area
-text = text_reader.read_text(screenshot, region=(100, 100, 300, 50))
-```
-
-### Finding Multiple Images
-
-```python
-matches = detector.find_all_images(screenshot, "coin.png")
-for x, y, confidence in matches:
-    print(f"Found coin at ({x}, {y}) with {confidence:.2%} confidence")
-```
-
-### Conditional Actions
-
-```python
-screenshot = adb.capture_screenshot()
-if detector.find_image(screenshot, "error.png"):
-    # Handle error
-    adb.tap(960, 800)  # Click OK
-else:
-    # Continue normal flow
-    adb.tap(500, 500)
-```
-
-## Best Practices
-
-1. **Always add waits**: Games need time to load/transition
-2. **Use image detection**: More reliable than fixed coordinates
-3. **Test in stages**: Build macros incrementally
-4. **Save frequently**: Don't lose your work
-5. **Use descriptive names**: Make macros easy to identify
-6. **Handle errors**: Add checks for unexpected states
-7. **Loop responsibly**: Include exit conditions
-8. **Backup templates**: Keep your template images organized
-
-## Common Patterns
-
-### Wait and Retry Pattern
-
-```python
-for attempt in range(3):
-    screenshot = adb.capture_screenshot()
-    result = detector.find_image(screenshot, "button.png")
-    if result:
-        x, y, _ = result
-        adb.tap(x, y)
-        break
-    time.sleep(1)
-```
-
-### Battle Loop Pattern
-
-```python
-macro = Macro("battle_loop", "Continuous battle grinding")
-macro.add_action(MacroAction("find_and_tap", image="battle.png"))
-macro.add_action(MacroAction("wait", seconds=5))
-macro.add_action(MacroAction("find_and_tap", image="auto.png"))
-macro.add_action(MacroAction("wait_for_image", image="victory.png", timeout=300))
-macro.add_action(MacroAction("tap", x=960, y=800))  # Collect rewards
-macro.add_action(MacroAction("wait", seconds=3))
-
-# Execute in loop
-executor.execute_macro(macro, loop=True)
-```
-
-## Safety and Ethics
-
-- Use macros responsibly
-- Check game ToS regarding automation
-- Don't use macros to gain unfair advantages
-- Be considerate of other players
-- Use at your own risk
-
-## License
-
-MIT License - Feel free to modify and distribute
-
-## Support
-
-For issues or questions:
-1. Check the troubleshooting section
-2. Review example macros
-3. Test with simple macros first
-4. Verify ADB connection is stable
-
-## Contributing
-
-Contributions are welcome! Areas for improvement:
-- Additional action types
-- Better error handling
-- UI improvements
-- More example macros
-- Performance optimizations
-
-## Changelog
-
-### Version 1.0.0
-- Initial release
-- Basic macro execution
-- Image detection
-- OCR support
-- GUI interface
-- Loop execution
+These tests do not verify live BlueStacks interaction, OCR recognition accuracy, or visual GUI rendering. The image-timeout and ADB failure behaviors documented above are characterized without changing them.

@@ -1,12 +1,13 @@
 """Command-line entry point for BlueStacks Macro Executor GUI."""
 
 import sys
+from pathlib import Path
 from .gui import MacroCreatorGUI
 import tkinter as tk
 
 
 def main():
-    """Launch the GUI application"""
+    """Entry point supporting GUI and export commands."""
     root = tk.Tk()
     app = MacroCreatorGUI(root)
     root.mainloop()
