@@ -4,7 +4,7 @@ Create, save, and run action sequences against a BlueStacks instance through ADB
 
 ## Setup
 
-Run commands from the repository root. Install `uv` and Android Platform Tools separately; `adb` must be available on your PATH. The project pins Python 3.11 in `.python-version`; package metadata declares Python 3.8 or newer. Your Python installation needs Tkinter for the GUI. Tesseract's executable is needed only for OCR actions; `uv sync` installs the Python OCR wrapper, not Tesseract itself.
+Run commands from the repository root. Install `uv` and Android Platform Tools separately; `adb` must be available on your PATH. The project pins Python 3.12 in `.python-version`; package metadata declares Python 3.8 or newer. Your Python installation needs Tkinter for the GUI. Tesseract's executable is needed only for OCR actions; `uv sync` installs the Python OCR wrapper, not Tesseract itself.
 
 ```bash
 uv sync
