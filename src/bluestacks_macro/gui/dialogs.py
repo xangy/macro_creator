@@ -43,7 +43,8 @@ class CoordinatePicker:
         self.canvas.bind("<Button-1>", self.on_click)
         
         # Instructions
-        ttk.Label(self.window, text="Click on the desired location").pack(pady=5)
+        self.instructions = ttk.Label(self.window, text="Click on the desired location")
+        self.instructions.pack(pady=5)
     
     def on_click(self, event):
         """Handle click event"""
@@ -52,6 +53,28 @@ class CoordinatePicker:
         y = int(event.y * self.scale)
         
         self.callback(x, y)
+        self.window.destroy()
+
+
+class SwipePicker(CoordinatePicker):
+    """Pick the start and end of a swipe, in that order."""
+
+    def __init__(self, parent, screenshot, callback):
+        self.start = None
+        super().__init__(parent, screenshot, callback)
+        self.window.title("Select Swipe Coordinates")
+        self.instructions.config(text="Click the swipe start point")
+
+    def on_click(self, event):
+        point = (int(event.x * self.scale), int(event.y * self.scale))
+        if self.start is None:
+            self.start = point
+            self.canvas.create_oval(event.x - 4, event.y - 4,
+                                    event.x + 4, event.y + 4,
+                                    outline="red", width=2)
+            self.instructions.config(text="Click the swipe end point")
+            return
+        self.callback(*self.start, *point)
         self.window.destroy()
 
 

@@ -12,7 +12,7 @@ from ..adb.connector import ADBConnector
 from ..core import MacroExecutor, Macro, MacroAction
 from ..core.macro import validate_random_wait_range
 from ..tools import TemplateManager
-from .dialogs import CoordinatePicker, RegionPicker
+from .dialogs import CoordinatePicker, RegionPicker, SwipePicker
 
 
 class CollapsibleFrame(ttk.Frame):
@@ -717,11 +717,21 @@ class MacroCreatorGUI:
             return
         
         # decide whether to pick a point or a region based on current parameter fields
-        if any(name.startswith("region_") for name in self.param_widgets):
+        if all(name in self.param_widgets for name in ("x1", "y1", "x2", "y2")):
+            SwipePicker(self.root, screenshot, self.on_swipe_coordinates_selected)
+        elif any(name.startswith("region_") for name in self.param_widgets):
             RegionPicker(self.root, screenshot, self.on_coordinates_selected)
         else:
             CoordinatePicker(self.root, screenshot, self.on_coordinates_selected)
     
+    def on_swipe_coordinates_selected(self, x1, y1, x2, y2):
+        """Fill swipe start and end fields using the selected points."""
+        for name, value in zip(("x1", "y1", "x2", "y2"), (x1, y1, x2, y2)):
+            if name in self.param_widgets:
+                self.param_widgets[name].delete(0, tk.END)
+                self.param_widgets[name].insert(0, str(value))
+        self.log(f"✓ Swipe captured: ({x1}, {y1}) → ({x2}, {y2})")
+
     def on_coordinates_selected(self, *coords):
         """Callback when coordinates or region are selected"""
         if len(coords) == 2:

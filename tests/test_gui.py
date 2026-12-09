@@ -8,7 +8,7 @@ import pytest
 
 from bluestacks_macro.core.macro import Macro, MacroAction
 from bluestacks_macro.gui.main import MacroCreatorGUI, CollapsibleFrame
-from bluestacks_macro.gui.dialogs import CoordinatePicker, RegionPicker
+from bluestacks_macro.gui.dialogs import CoordinatePicker, RegionPicker, SwipePicker
 
 
 @pytest.fixture
@@ -330,3 +330,36 @@ def test_invalid_image_threshold_does_not_add_action(gui, kind, threshold):
         gui.add_action()
     assert not gui.current_macro.actions
     warning.assert_called_once_with('Invalid Value', 'Threshold must be a number between 0 and 1')
+
+
+@pytest.mark.parametrize('shape', [(100, 200, 3), (900, 1600, 3)])
+def test_swipe_picker_preserves_point_order_and_scale(gui, shape):
+    callback = Mock()
+    with patch('PIL.ImageTk.PhotoImage'):
+        picker = SwipePicker(gui.root, np.zeros(shape, np.uint8), callback)
+    picker.on_click(SimpleNamespace(x=80, y=60))
+    callback.assert_not_called()
+    picker.window.destroy.assert_not_called()
+    picker.instructions.config.assert_called_with(text='Click the swipe end point')
+    picker.on_click(SimpleNamespace(x=10, y=20))
+    callback.assert_called_once_with(*(int(v * picker.scale) for v in (80, 60, 10, 20)))
+    picker.window.destroy.assert_called_once()
+
+
+def test_capture_swipe_coordinates(gui):
+    fields(gui, dict(x1='', y1='', x2='', y2='', duration=300))
+    with patch('bluestacks_macro.gui.main.SwipePicker',
+               side_effect=lambda root, image, cb: cb(80, 60, 10, 20)) as picker:
+        gui.capture_coordinates()
+    picker.assert_called_once()
+    for name, value in zip(('x1', 'y1', 'x2', 'y2'), (80, 60, 10, 20)):
+        gui.param_widgets[name].delete.assert_called_once_with(0, 'end')
+        gui.param_widgets[name].insert.assert_called_once_with(0, str(value))
+    gui.param_widgets['duration'].insert.assert_not_called()
+    # Closing a picker before the second click must leave the fields untouched.
+    fields(gui, dict(x1=1, y1=2, x2=3, y2=4))
+    with patch('bluestacks_macro.gui.main.SwipePicker'):
+        gui.capture_coordinates()
+    for widget in gui.param_widgets.values():
+        widget.delete.assert_not_called()
+        widget.insert.assert_not_called()
