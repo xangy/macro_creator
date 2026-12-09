@@ -72,33 +72,50 @@ class MacroCreatorGUI:
         
     def setup_ui(self):
         """Setup the main UI"""
-        # Create main container
-        main_frame = ttk.Frame(self.root, padding="10")
-        main_frame.grid(row=0, column=0, sticky=(tk.W, tk.E, tk.N, tk.S))
+        # Scroll the page rather than squeezing the expanded sections.
+        self.page_canvas = tk.Canvas(self.root, highlightthickness=0)
+        self.page_canvas.grid(row=0, column=0, sticky=(tk.W, tk.E, tk.N, tk.S))
+        vertical = ttk.Scrollbar(self.root, orient=tk.VERTICAL, command=self.page_canvas.yview)
+        vertical.grid(row=0, column=1, sticky=(tk.N, tk.S))
+        horizontal = ttk.Scrollbar(self.root, orient=tk.HORIZONTAL, command=self.page_canvas.xview)
+        horizontal.grid(row=1, column=0, sticky=(tk.W, tk.E))
+        self.page_canvas.configure(yscrollcommand=vertical.set, xscrollcommand=horizontal.set)
+        self.page_content = ttk.Frame(self.page_canvas, padding="10")
+        self.page_window = self.page_canvas.create_window(0, 0, window=self.page_content, anchor=tk.NW)
+        self.page_content.bind("<Configure>", self.update_page_scroll_region)
+        self.page_canvas.bind("<Configure>", self.resize_page)
+        for sequence in ("<MouseWheel>", "<Shift-MouseWheel>", "<Button-4>", "<Button-5>"):
+            self.root.bind(sequence, self.scroll_page, add="+")
+        main_frame = self.page_content
         
         # Configure grid weights
         self.root.columnconfigure(0, weight=1)
         self.root.rowconfigure(0, weight=1)
         main_frame.columnconfigure(1, weight=1)
-        # allow actions list (row1) to expand vertically
-        main_frame.rowconfigure(1, weight=1)
-        # editor (row2) can expand slightly as needed
-        main_frame.rowconfigure(2, weight=0)
+        # Keep sections at their natural height; spare window space belongs below them.
+        main_frame.rowconfigure(5, weight=1)
+        columns = ttk.Frame(main_frame)
+        columns.grid(row=1, column=0, columnspan=2, sticky=(tk.W, tk.E))
+        columns.columnconfigure(1, weight=1)
+        left_column = ttk.Frame(columns)
+        left_column.grid(row=0, column=0, sticky=(tk.W, tk.E, tk.N), padx=(0, 5))
+        right_column = ttk.Frame(columns)
+        right_column.grid(row=0, column=1, sticky=(tk.W, tk.E, tk.N))
         
         # Connection Frame
         self.setup_connection_frame(main_frame)
         
-        # Macro Management Frame (left, row1)
-        self.setup_macro_frame(main_frame)
+        # Macro Management Frame (left column)
+        self.setup_macro_frame(left_column)
         
-        # Template Management Frame (left, row2)
-        self.setup_template_frame(main_frame)
+        # Template Management Frame (left column)
+        self.setup_template_frame(left_column)
         
-        # Actions List Frame (right, row1)
-        self.setup_actions_frame(main_frame)
+        # Actions List Frame (right column)
+        self.setup_actions_frame(right_column)
         
-        # Action Editor Frame (below actions, row2 col1)
-        self.setup_editor_frame(main_frame)
+        # Action Editor Frame (right column)
+        self.setup_editor_frame(right_column)
         
         # Control Frame (row3)
         self.setup_control_frame(main_frame)
@@ -106,10 +123,46 @@ class MacroCreatorGUI:
         # Console Frame (row4)
         self.setup_console_frame(main_frame)
         
+    def update_page_scroll_region(self, event=None):
+        """Refresh the scroll bounds after expanding or collapsing a section."""
+        self.page_canvas.configure(scrollregion=self.page_canvas.bbox("all"))
+
+    def resize_page(self, event):
+        """Fill the viewport while preserving the controls' minimum width."""
+        width = max(event.width, self.page_content.winfo_reqwidth())
+        self.page_canvas.itemconfigure(self.page_window, width=width)
+
+    def scroll_page(self, event):
+        """Route wheel gestures to the page without stealing nested widget scrolling."""
+        widget = event.widget
+        if widget.winfo_toplevel() != self.root:
+            return
+        if widget != self.page_canvas and widget.winfo_class() in {
+            "Listbox", "Text", "Treeview", "TCombobox", "Spinbox", "TSpinbox",
+            "Scrollbar", "TScrollbar", "Canvas",
+        }:
+            return
+        number = getattr(event, "num", None)
+        if number in (4, 5):
+            units = -1 if number == 4 else 1
+        else:
+            delta = event.delta
+            if not delta:
+                return
+            if self.root.tk.call("tk", "windowingsystem") == "aqua":
+                units = -int(delta)
+            else:
+                units = -int(delta / 120) or (-1 if delta > 0 else 1)
+        if event.state & 1:  # Shift scrolls horizontally.
+            self.page_canvas.xview_scroll(units, "units")
+        else:
+            self.page_canvas.yview_scroll(units, "units")
+        return "break"
+
     def setup_connection_frame(self, parent):
         """Setup connection controls"""
         frame = CollapsibleFrame(parent, title="Connection")
-        frame.grid(row=0, column=0, columnspan=2, sticky=(tk.W, tk.E), pady=5)
+        frame.grid(row=0, column=0, columnspan=2, sticky=(tk.W, tk.E))
         
         ttk.Label(frame.content, text="Device:").grid(row=0, column=0, padx=5)
         
@@ -132,12 +185,12 @@ class MacroCreatorGUI:
     def setup_macro_frame(self, parent):
         """Setup macro management controls"""
         frame = CollapsibleFrame(parent, title="Macro Management")
-        frame.grid(row=1, column=0, sticky=(tk.W, tk.E, tk.N, tk.S), pady=5, padx=(0, 5))
+        frame.pack(fill=tk.X)
         
         # Macro list
         ttk.Label(frame.content, text="Saved Macros:").grid(row=0, column=0, sticky=tk.W, pady=5)
         
-        self.macro_listbox = tk.Listbox(frame.content, height=20)
+        self.macro_listbox = tk.Listbox(frame.content, height=6)
         self.macro_listbox.grid(row=1, column=0, sticky=(tk.W, tk.E, tk.N, tk.S), pady=5)
         self.macro_listbox.bind('<<ListboxSelect>>', self.on_macro_select)
         
@@ -169,7 +222,7 @@ class MacroCreatorGUI:
     def setup_actions_frame(self, parent):
         """Setup actions list"""
         frame = CollapsibleFrame(parent, title="Macro Actions")
-        frame.grid(row=1, column=1, sticky=(tk.W, tk.E, tk.N, tk.S), pady=5)
+        frame.pack(fill=tk.X)
         
         # Actions list
         self.actions_listbox = tk.Listbox(frame.content, height=15)
@@ -195,8 +248,7 @@ class MacroCreatorGUI:
     def setup_editor_frame(self, parent):
         """Setup action editor"""
         frame = CollapsibleFrame(parent, title="Add Action")
-        # place editor under actions column only
-        frame.grid(row=2, column=1, sticky=(tk.W, tk.E, tk.N, tk.S), pady=5)
+        frame.pack(fill=tk.X)
         
         # Action type selector
         ttk.Label(frame.content, text="Action Type:").grid(row=0, column=0, sticky=tk.W, padx=5, pady=5)
@@ -227,7 +279,7 @@ class MacroCreatorGUI:
     def setup_control_frame(self, parent):
         """Setup execution controls"""
         frame = CollapsibleFrame(parent, title="Execution")
-        frame.grid(row=3, column=0, columnspan=2, sticky=(tk.W, tk.E), pady=5)
+        frame.grid(row=3, column=0, columnspan=2, sticky=(tk.W, tk.E))
         
         ttk.Button(frame.content, text="▶ Execute Once", command=self.execute_macro, width=15).pack(side=tk.LEFT, padx=5)
         ttk.Button(frame.content, text="🔄 Execute Loop", command=self.execute_macro_loop, width=15).pack(side=tk.LEFT, padx=5)
@@ -239,19 +291,18 @@ class MacroCreatorGUI:
     def setup_console_frame(self, parent):
         """Setup console output"""
         frame = CollapsibleFrame(parent, title="Console")
-        frame.grid(row=4, column=0, columnspan=2, sticky=(tk.W, tk.E, tk.N, tk.S), pady=5)
+        frame.grid(row=4, column=0, columnspan=2, sticky=(tk.W, tk.E, tk.N, tk.S))
         
         self.console = scrolledtext.ScrolledText(frame.content, height=8, state='disabled')
         self.console.pack(fill=tk.BOTH, expand=True)
         
         ttk.Button(frame.content, text="Clear Console", command=self.clear_console).pack(pady=5)
         
-        parent.rowconfigure(4, weight=1)
         
     def setup_template_frame(self, parent):
         """Setup template management controls"""
         frame = CollapsibleFrame(parent, title="Template Management")
-        frame.grid(row=2, column=0, sticky=(tk.W, tk.E, tk.N, tk.S), pady=5, padx=(0,5))
+        frame.pack(fill=tk.X)
 
         ttk.Label(frame.content, text="Templates:").grid(row=0, column=0, sticky=tk.W, pady=5)
         self.template_listbox = tk.Listbox(frame.content, height=6)

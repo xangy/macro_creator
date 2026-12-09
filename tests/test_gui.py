@@ -393,3 +393,71 @@ def test_swipe_cancel_does_not_apply_selection(gui):
     picker.on_click(SimpleNamespace(x=10, y=20))
     picker.window.destroy()
     callback.assert_not_called()
+
+
+@pytest.mark.parametrize('setup', ['setup_macro_frame', 'setup_template_frame',
+                                    'setup_actions_frame', 'setup_editor_frame'])
+def test_column_sections_use_natural_height_and_consistent_spacing(gui, setup):
+    with patch('bluestacks_macro.gui.main.CollapsibleFrame') as frame:
+        getattr(gui, setup)(Mock())
+    frame.return_value.pack.assert_called_once_with(fill='x')
+    frame.return_value.grid.assert_not_called()
+
+
+def test_layout_leaves_extra_height_below_sections(gui):
+    with patch('bluestacks_macro.gui.main.ttk.Frame') as frame:
+        gui.setup_ui()
+    main = frame.return_value
+    main.rowconfigure.assert_called_once_with(5, weight=1)
+
+
+def test_scroll_page_tracks_collapse_and_viewport_size(gui):
+    gui.page_canvas.bbox.return_value = (0, 0, 900, 1500)
+    gui.update_page_scroll_region()
+    gui.page_canvas.configure.assert_called_with(scrollregion=(0, 0, 900, 1500))
+    gui.page_canvas.bbox.return_value = (0, 0, 900, 300)
+    gui.update_page_scroll_region()
+    gui.page_canvas.configure.assert_called_with(scrollregion=(0, 0, 900, 300))
+    gui.page_content.winfo_reqwidth.return_value = 900
+    gui.resize_page(SimpleNamespace(width=600))
+    gui.page_canvas.itemconfigure.assert_called_with(gui.page_window, width=900)
+    gui.resize_page(SimpleNamespace(width=1200))
+    gui.page_canvas.itemconfigure.assert_called_with(gui.page_window, width=1200)
+
+
+@pytest.mark.parametrize('system,delta,num,units', [
+    ('aqua', 3, None, -3), ('aqua', -2, None, 2),
+    ('win32', 120, None, -1), ('win32', -240, None, 2),
+    ('win32', 30, None, -1), ('win32', -30, None, 1),
+    ('x11', 0, 4, -1), ('x11', 0, 5, 1),
+])
+@pytest.mark.parametrize('shift', [False, True])
+def test_page_wheel_scrolling(gui, system, delta, num, units, shift):
+    widget = Mock()
+    widget.winfo_toplevel.return_value = gui.root
+    widget.winfo_class.return_value = 'TFrame'
+    gui.root.tk.call.return_value = system
+    result = gui.scroll_page(SimpleNamespace(widget=widget, delta=delta, num=num,
+                                            state=int(shift)))
+    assert result == 'break'
+    target = gui.page_canvas.xview_scroll if shift else gui.page_canvas.yview_scroll
+    target.assert_called_once_with(units, 'units')
+
+
+@pytest.mark.parametrize('kind', ['Listbox', 'Text', 'Treeview', 'TCombobox',
+                                  'Spinbox', 'TSpinbox', 'Scrollbar', 'TScrollbar', 'Canvas'])
+def test_page_wheel_preserves_nested_scrolling(gui, kind):
+    widget = Mock()
+    widget.winfo_toplevel.return_value = gui.root
+    widget.winfo_class.return_value = kind
+    assert gui.scroll_page(SimpleNamespace(widget=widget)) is None
+    gui.page_canvas.yview_scroll.assert_not_called()
+
+
+def test_page_wheel_ignores_dialogs_and_zero_delta(gui):
+    widget = Mock()
+    gui.scroll_page(SimpleNamespace(widget=widget))
+    widget.winfo_toplevel.return_value = gui.root
+    widget.winfo_class.return_value = 'TLabel'
+    gui.scroll_page(SimpleNamespace(widget=widget, delta=0))
+    gui.page_canvas.yview_scroll.assert_not_called()
