@@ -166,3 +166,5 @@ Pytest measures line and branch coverage across the package, requires at least 9
 These tests do not verify live BlueStacks interaction, OCR recognition accuracy, or visual GUI rendering. The image-timeout and ADB failure behaviors documented above are characterized without changing them.
 
 Use **+ New Device Tab** to open another independent connection and macro editor. Select a different device in each tab, connect, and load or create its macro. Tabs can execute concurrently; each Stop button affects only its own tab. Saved macros and image templates are shared across tabs.
+
+Click the × icon on a device tab (or middle-click the tab) to close it. Closing a tab stops its macro, disconnects its device, and discards its unsaved editor content. Devices connected in one tab are excluded from other tabs’ connection lists and become available again when that tab closes. Closing the last tab opens a fresh device tab.

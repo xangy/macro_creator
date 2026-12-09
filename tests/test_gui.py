@@ -14,9 +14,9 @@ from bluestacks_macro.gui.dialogs import CoordinatePicker, RegionPicker, SwipePi
 @pytest.fixture
 def gui():
     with ExitStack() as stack:
-        for name in ('Frame', 'Label', 'Button', 'Entry', 'Combobox', 'Scrollbar', 'Checkbutton', 'Notebook'):
+        for name in ('Frame', 'Label', 'Button', 'Entry', 'Combobox', 'Scrollbar', 'Checkbutton', 'Notebook', 'Style'):
             stack.enter_context(patch('bluestacks_macro.gui.main.ttk.' + name, side_effect=lambda *a, **k: MagicMock()))
-        for name in ('Listbox', 'Text', 'Toplevel', 'Canvas', 'BooleanVar'):
+        for name in ('Listbox', 'Text', 'Toplevel', 'Canvas', 'BooleanVar', 'PhotoImage'):
             stack.enter_context(patch('bluestacks_macro.gui.main.tk.' + name, side_effect=lambda *a, **k: MagicMock()))
         stack.enter_context(patch('bluestacks_macro.gui.main.CollapsibleFrame', side_effect=lambda *a, **k: MagicMock()))
         stack.enter_context(patch('bluestacks_macro.gui.main.messagebox'))
@@ -557,3 +557,141 @@ def test_execution_output_routes_unrelated_writes_to_original_stream():
         assert sys.stdout is original
     assert original.getvalue() == 'outside executor\n'
     assert captured.getvalue() == 'inside executor\n'
+
+
+
+def test_closing_running_tab_stops_only_that_session_and_unbinds(gui):
+    other = gui.add_device_tab()
+    for app in (gui, other):
+        app.is_executing = True
+        app.execution_stop_event = threading.Event()
+    bindings = list(other.wheel_bindings)
+    other.close_tab()
+    assert other.closed
+    assert other.execution_stop_event.is_set()
+    assert not gui.execution_stop_event.is_set()
+    assert gui.sessions == [gui]
+    gui.notebook.forget.assert_called_once_with(other.tab_frame)
+    other.tab_frame.destroy.assert_called_once()
+    for sequence, binding_id in bindings:
+        gui.root.unbind.assert_any_call(sequence, binding_id)
+    other.close_tab()
+    gui.notebook.forget.assert_called_once()
+    other.console.insert.reset_mock()
+    other.log('late worker output')
+    other.console.insert.assert_not_called()
+
+
+def test_close_last_tab_creates_fresh_session(gui):
+    gui.close_tab()
+    assert len(gui.sessions) == 1
+    fresh = gui.sessions[0]
+    assert fresh is not gui
+    assert fresh.tab_host is gui
+    assert fresh.current_macro is None
+    assert not fresh.closed
+    assert not fresh.is_executing
+
+
+def test_tab_close_icon_and_middle_click_target_clicked_tab(gui):
+    other = gui.add_device_tab()
+    event = SimpleNamespace(x=100, y=10)
+    gui.notebook.identify.return_value = 'label'
+    assert gui.on_tab_click(event) is None
+    assert len(gui.sessions) == 2
+    gui.notebook.index.return_value = 1
+    gui.notebook.identify.return_value = 'DeviceTab.close'
+    assert gui.on_tab_click(event) == 'break'
+    assert gui.sessions == [gui]
+    gui.notebook.index.return_value = 0
+    assert gui.on_tab_middle_click(event) == 'break'
+    assert gui.closed
+
+
+def test_middle_click_outside_tabs_is_ignored(gui):
+    import tkinter as tk
+    gui.notebook.index.side_effect = tk.TclError('no tab')
+    assert gui.on_tab_middle_click(SimpleNamespace(x=100, y=10)) is None
+    assert gui.sessions == [gui]
+
+
+def test_pending_log_is_ignored_after_close(gui):
+    gui.log('queued')
+    callback = gui.root.after.call_args.args[1]
+    gui.close_tab()
+    gui.console.insert.reset_mock()
+    callback()
+    gui.console.insert.assert_not_called()
+
+
+
+def test_new_tab_filters_connected_devices_and_close_releases_device(gui):
+    gui.adb = Mock(connected=True, device_id='device-one')
+    gui.device_candidates = ['device-one', 'device-two']
+    with patch('bluestacks_macro.gui.main.ADBConnector.list_devices') as discover:
+        other = gui.add_device_tab()
+    discover.assert_not_called()
+    assert other.device_combo.__setitem__.call_args.args == ('values', ['device-two'])
+    other.device_combo.set.assert_called_with('device-two')
+    gui.close_tab()
+    gui.adb.disconnect.assert_called_once()
+    assert other.device_combo.__setitem__.call_args.args == ('values', ['device-one', 'device-two'])
+
+
+def test_all_devices_reserved_leaves_no_fallback_selection(gui):
+    gui.adb = Mock(connected=True, device_id='127.0.0.1:5555')
+    gui.device_candidates = ['127.0.0.1:5555']
+    other = gui.add_device_tab()
+    assert other.device_combo.__setitem__.call_args.args == ('values', [])
+    other.device_combo.set.assert_called_with('')
+
+
+def test_stale_selection_cannot_connect_to_another_tabs_device(gui):
+    gui.adb = Mock(connected=True, device_id='device-one')
+    other = gui.add_device_tab()
+    other.device_combo.get.return_value = 'device-one'
+    with patch('bluestacks_macro.gui.main.ADBConnector') as connector:
+        other.connect_device()
+    connector.assert_not_called()
+    assert other.executor is None
+
+
+def test_connect_without_available_device_is_rejected(gui):
+    gui.device_combo.get.return_value = ''
+    with patch('bluestacks_macro.gui.main.ADBConnector') as connector:
+        gui.connect_device()
+    connector.assert_not_called()
+
+
+def test_reconnecting_same_device_keeps_existing_connection(gui):
+    gui.adb = Mock(connected=True, device_id='device-one')
+    gui.device_combo.get.return_value = 'device-one'
+    with patch('bluestacks_macro.gui.main.ADBConnector') as connector:
+        gui.connect_device()
+    connector.assert_not_called()
+    gui.adb.disconnect.assert_not_called()
+
+
+def test_close_last_connected_tab_disconnects_without_rediscovery(gui):
+    gui.adb = Mock(connected=True, device_id='device-one')
+    with patch('bluestacks_macro.gui.main.ADBConnector.list_devices') as discover:
+        gui.close_tab()
+    gui.adb.disconnect.assert_called_once()
+    discover.assert_not_called()
+    assert len(gui.sessions) == 1
+
+
+def test_successful_connection_updates_other_tabs_choices(gui):
+    gui.adb.connected = False
+    gui.device_candidates = ['device-one', 'device-two']
+    other = gui.add_device_tab()
+    gui.device_combo.get.return_value = 'device-one'
+    with patch('bluestacks_macro.gui.main.ADBConnector') as connector, patch(
+        'bluestacks_macro.gui.main.MacroExecutor'
+    ) as executor:
+        connector.return_value.connected = True
+        connector.return_value.device_id = 'device-one'
+        connector.return_value.connect.return_value = True
+        executor.return_value.list_macros.return_value = []
+        gui.connect_device()
+    assert other.device_combo.__setitem__.call_args.args == ('values', ['device-two'])

@@ -96,6 +96,8 @@ class MacroCreatorGUI:
     def __init__(self, root, tab_host=None):
         self.root = root
         self.tab_host = tab_host or self
+        self.closed = False
+        self.wheel_bindings = []
         if tab_host is None:
             self.root.title("BlueStacks Macro Creator")
             self.root.geometry("850x900")
@@ -105,9 +107,29 @@ class MacroCreatorGUI:
             toolbar.grid(row=0, column=0, sticky=(tk.W, tk.E))
             ttk.Button(toolbar, text="+ New Device Tab", command=self.add_device_tab).pack(
                 side=tk.LEFT, padx=5, pady=5)
-            self.notebook = ttk.Notebook(root)
+            self.notebook = ttk.Notebook(root, style="DeviceTabs.TNotebook")
             self.notebook.grid(row=1, column=0, sticky=(tk.W, tk.E, tk.N, tk.S))
             self.sessions = []
+            self.device_candidates = ["127.0.0.1:5555"]
+            self.close_icon = tk.PhotoImage(master=root, width=14, height=14)
+            for offset in range(3, 11):
+                self.close_icon.put("#888888", (offset, offset))
+                self.close_icon.put("#888888", (13 - offset, offset))
+            style = ttk.Style(root)
+            if "DeviceTab.close" not in style.element_names():
+                style.element_create("DeviceTab.close", "image", self.close_icon)
+            style.layout("DeviceTabs.TNotebook.Tab", [
+                ("Notebook.tab", {"sticky": "nswe", "children": [
+                    ("Notebook.padding", {"side": "top", "sticky": "nswe", "children": [
+                        ("Notebook.focus", {"side": "top", "sticky": "nswe", "children": [
+                            ("Notebook.label", {"side": "left", "sticky": ""}),
+                            ("DeviceTab.close", {"side": "left", "sticky": ""}),
+                        ]}),
+                    ]}),
+                ]}),
+            ])
+            self.notebook.bind("<Button-1>", self.on_tab_click, add="+")
+            self.notebook.bind("<Button-2>", self.on_tab_middle_click, add="+")
         self.tab_frame = ttk.Frame(self.tab_host.notebook)
         self.tab_host.sessions.append(self)
         self.tab_host.notebook.add(self.tab_frame, text=f"Device {len(self.tab_host.sessions)}")
@@ -129,6 +151,37 @@ class MacroCreatorGUI:
         """Create an independent editor and executor for another device."""
         return MacroCreatorGUI(self.root, tab_host=self.tab_host)
 
+    def on_tab_click(self, event):
+        """Close only when the tab's close icon is clicked."""
+        if self.notebook.identify(event.x, event.y) == "DeviceTab.close":
+            return self.on_tab_middle_click(event)
+
+    def on_tab_middle_click(self, event):
+        try:
+            index = self.notebook.index(f"@{event.x},{event.y}")
+        except tk.TclError:
+            return
+        self.sessions[index].close_tab()
+        return "break"
+
+    def close_tab(self):
+        """Remove a session and cancel only its own execution."""
+        if self.closed:
+            return
+        self.stop_execution()
+        if self.adb.connected:
+            self.adb.disconnect()
+        self.closed = True
+        for sequence, binding_id in self.wheel_bindings:
+            self.root.unbind(sequence, binding_id)
+        self.tab_host.notebook.forget(self.tab_frame)
+        self.tab_host.sessions.remove(self)
+        self.tab_frame.destroy()
+        for session in self.tab_host.sessions:
+            session.update_device_choices()
+        if not self.tab_host.sessions:
+            self.tab_host.add_device_tab()
+
     def setup_ui(self):
         """Setup the main UI"""
         # Scroll the page rather than squeezing the expanded sections.
@@ -144,7 +197,8 @@ class MacroCreatorGUI:
         self.page_content.bind("<Configure>", self.update_page_scroll_region)
         self.page_canvas.bind("<Configure>", self.resize_page)
         for sequence in ("<MouseWheel>", "<Shift-MouseWheel>", "<Button-4>", "<Button-5>"):
-            self.root.bind(sequence, self.scroll_page, add="+")
+            binding_id = self.root.bind(sequence, self.scroll_page, add="+")
+            self.wheel_bindings.append((sequence, binding_id))
         main_frame = self.page_content
         
         # Configure grid weights
@@ -240,8 +294,11 @@ class MacroCreatorGUI:
         
         ttk.Button(frame.content, text="Test Screenshot", command=self.test_screenshot).grid(row=0, column=5, padx=5)
         
-        # Initialize device list
-        self.refresh_devices()
+        # Reuse discovery in new tabs so opening one does not reconnect closed devices.
+        if self.tab_host is self:
+            self.refresh_devices()
+        else:
+            self.update_device_choices()
         
     def setup_macro_frame(self, parent):
         """Setup macro management controls"""
@@ -488,7 +545,19 @@ class MacroCreatorGUI:
         if self.is_executing:
             messagebox.showwarning("Macro Running", "Stop this tab's macro before changing its connection")
             return
-        device = self.device_combo.get()
+        device = self.device_combo.get().strip()
+        if not device:
+            messagebox.showwarning("No Device", "Select an available device first")
+            return
+        if device in self.connected_devices_elsewhere():
+            messagebox.showwarning("Device In Use", "This device is already connected in another tab")
+            self.update_device_choices()
+            return
+        if self.adb.connected:
+            if self.adb.device_id == device:
+                return
+            self.adb.disconnect()
+        self.executor = None
         self.adb = ADBConnector(device)
         
         self.log("Connecting to BlueStacks...")
@@ -507,6 +576,8 @@ class MacroCreatorGUI:
                                "Make sure:\n"
                                "1. BlueStacks is running\n"
                                "2. ADB is enabled in Settings > Advanced")
+        for session in self.tab_host.sessions:
+            session.update_device_choices()
     
     def refresh_devices(self):
         """Refresh the list of available devices.
@@ -518,15 +589,25 @@ class MacroCreatorGUI:
         """
         devices = ADBConnector.list_devices()
         self.log(f"device refresh returned: {devices}")
-        if devices:
-            self.device_combo['values'] = devices
-            if not self.device_combo.get():  # If no device selected, select first one
-                self.device_combo.set(devices[0])
-        else:
-            self.device_combo['values'] = ["127.0.0.1:5555"]  # Default fallback
-            self.device_combo.set("127.0.0.1:5555")
-            self.log("No devices found, using default BlueStacks address")
-    
+        self.tab_host.device_candidates = devices or ["127.0.0.1:5555"]
+        for session in self.tab_host.sessions:
+            session.update_device_choices()
+
+    def connected_devices_elsewhere(self):
+        """Return device IDs reserved by other open tabs."""
+        return {session.adb.device_id for session in self.tab_host.sessions
+                if session is not self and session.adb.connected}
+
+    def update_device_choices(self):
+        """Keep this tab's selection valid as other tabs connect and close."""
+        reserved = self.connected_devices_elsewhere()
+        devices = [device for device in self.tab_host.device_candidates if device not in reserved]
+        if self.adb.connected and self.adb.device_id not in devices:
+            devices.append(self.adb.device_id)
+        self.device_combo['values'] = devices
+        if self.device_combo.get() not in devices:
+            self.device_combo.set(devices[0] if devices else "")
+
     def test_screenshot(self):
         """Test screenshot capture"""
         if not self.adb.connected:
@@ -965,7 +1046,11 @@ class MacroCreatorGUI:
     
     def log(self, message):
         """Log message to console (thread-safe)"""
+        if self.closed:
+            return
         def _log():
+            if self.closed:
+                return
             self.console.configure(state='normal')
             self.console.insert(tk.END, message + "\n")
             self.console.see(tk.END)
