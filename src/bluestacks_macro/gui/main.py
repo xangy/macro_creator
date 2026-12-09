@@ -286,7 +286,7 @@ class MacroCreatorGUI:
         
         ttk.Button(frame.content, text="Refresh", command=self.refresh_devices).grid(row=0, column=2, padx=5)
         
-        self.connect_btn = ttk.Button(frame.content, text="Connect", command=self.connect_device)
+        self.connect_btn = ttk.Button(frame.content, text="Connect", command=self.toggle_connection)
         self.connect_btn.grid(row=0, column=3, padx=5)
         
         self.status_label = ttk.Label(frame.content, text="Disconnected", foreground="red")
@@ -540,6 +540,29 @@ class MacroCreatorGUI:
             self.param_widgets[param_name].delete(0, tk.END)
             self.param_widgets[param_name].insert(0, filename)
     
+    def toggle_connection(self):
+        """Use the connection button to connect or disconnect this tab."""
+        if self.adb.connected:
+            self.disconnect_device()
+        else:
+            self.connect_device()
+
+    def disconnect_device(self):
+        """Stop this tab's macro and release its device."""
+        self.stop_execution()
+        if self.adb.connected:
+            self.adb.disconnect()
+            if self.adb.connected:
+                self.connect_btn.config(text="Disconnect")
+                messagebox.showerror("Disconnection Failed", "Could not disconnect this device")
+                return
+        self.executor = None
+        self.connect_btn.config(text="Connect")
+        self.status_label.config(text="Disconnected", foreground="gray")
+        self.log("Disconnected from device")
+        for session in self.tab_host.sessions:
+            session.update_device_choices()
+
     def connect_device(self):
         """Connect to BlueStacks"""
         if self.is_executing:
@@ -555,6 +578,7 @@ class MacroCreatorGUI:
             return
         if self.adb.connected:
             if self.adb.device_id == device:
+                self.connect_btn.config(text="Disconnect")
                 return
             self.adb.disconnect()
         self.executor = None
@@ -563,12 +587,14 @@ class MacroCreatorGUI:
         self.log("Connecting to BlueStacks...")
         if self.adb.connect():
             self.executor = MacroExecutor(self.adb)
+            self.connect_btn.config(text="Disconnect")
             self.status_label.config(text="Connected", foreground="green")
             self.tab_host.notebook.tab(self.tab_frame, text=device)
             self.log("✓ Connected successfully")
             self.refresh_macro_list()
             self.refresh_template_list()
         else:
+            self.connect_btn.config(text="Connect")
             self.status_label.config(text="Connection Failed", foreground="red")
             self.log("✗ Connection failed")
             messagebox.showerror("Connection Error", 

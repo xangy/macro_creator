@@ -695,3 +695,53 @@ def test_successful_connection_updates_other_tabs_choices(gui):
         executor.return_value.list_macros.return_value = []
         gui.connect_device()
     assert other.device_combo.__setitem__.call_args.args == ('values', ['device-two'])
+
+
+
+def test_connection_button_reflects_success_and_failure(gui):
+    gui.adb.connected = False
+    gui.device_combo.get.return_value = 'device-one'
+    with patch('bluestacks_macro.gui.main.ADBConnector') as connector, patch(
+        'bluestacks_macro.gui.main.MacroExecutor'
+    ) as executor:
+        executor.return_value.list_macros.return_value = []
+        connector.return_value.connect.return_value = True
+        gui.toggle_connection()
+        gui.connect_btn.config.assert_called_with(text='Disconnect')
+        gui.adb.connected = False
+        connector.return_value.connect.return_value = False
+        gui.toggle_connection()
+        gui.connect_btn.config.assert_called_with(text='Connect')
+
+
+def test_disconnect_button_stops_execution_and_releases_device(gui):
+    gui.adb = Mock(connected=True, device_id='device-one')
+    gui.device_candidates = ['device-one', 'device-two']
+    other = gui.add_device_tab()
+    gui.is_executing = True
+    gui.execution_stop_event = threading.Event()
+    gui.executor = Mock()
+    gui.adb.disconnect.side_effect = lambda: setattr(gui.adb, 'connected', False)
+    gui.toggle_connection()
+    gui.adb.disconnect.assert_called_once()
+    assert gui.execution_stop_event.is_set()
+    assert gui.executor is None
+    gui.connect_btn.config.assert_called_with(text='Connect')
+    gui.status_label.config.assert_called_with(text='Disconnected', foreground='gray')
+    assert other.device_combo.__setitem__.call_args.args == ('values', ['device-one', 'device-two'])
+
+
+def test_disconnect_already_disconnected_is_safe(gui):
+    gui.adb.connected = False
+    gui.disconnect_device()
+    gui.adb.disconnect.assert_not_called()
+    gui.connect_btn.config.assert_called_with(text='Connect')
+
+
+def test_failed_disconnection_preserves_button_and_executor(gui):
+    gui.executor = Mock()
+    executor = gui.executor
+    gui.disconnect_device()
+    gui.connect_btn.config.assert_called_with(text='Disconnect')
+    assert gui.executor is executor
+    gui.status_label.config.assert_not_called()
