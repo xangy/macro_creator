@@ -7,13 +7,14 @@ from typing import List, Optional, Tuple
 import cv2
 
 from ..adb.connector import ADBConnector
+from ..runtime import data_path
 
 
 class TemplateManager:
     """Helper for managing template images"""
     
-    def __init__(self, templates_dir: str = "templates"):
-        self.templates_dir = Path(templates_dir)
+    def __init__(self, templates_dir: Optional[str] = None):
+        self.templates_dir = Path(templates_dir) if templates_dir is not None else data_path("templates")
         self.templates_dir.mkdir(exist_ok=True)
     
     def relative_path(self, filepath: str) -> str:

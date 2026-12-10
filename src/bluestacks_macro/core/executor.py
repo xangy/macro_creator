@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Optional, List
 import cv2
 
+from ..runtime import data_path, packaged
 from .macro import Macro, MacroAction, validate_random_wait_range
 from ..detection.image_detector import ImageDetector
 from ..detection.text_reader import TextReader
@@ -24,8 +25,8 @@ class MacroExecutor:
         self.adb = adb_connector
         self.image_detector = ImageDetector(threshold=0.85, strict_mode=True)  # Strict mode enabled
         self.text_reader = TextReader()
-        self.macros_dir = Path("macros")
-        self.templates_dir = Path("templates")
+        self.macros_dir = data_path("macros")
+        self.templates_dir = data_path("templates")
         
         # Create directories if they don't exist
         self.macros_dir.mkdir(exist_ok=True)
@@ -174,7 +175,7 @@ class MacroExecutor:
                 screenshot = self.adb.capture_screenshot()
                 if screenshot is not None:
                     filename = params.get("filename", f"screenshot_{int(time.time())}.png")
-                    cv2.imwrite(str(self.macros_dir / filename), screenshot)
+                    cv2.imwrite(str((data_path("screenshots") if packaged() else self.macros_dir) / filename), screenshot)
                     print(f"✓ Screenshot saved: {filename}")
                     return True
                 return False

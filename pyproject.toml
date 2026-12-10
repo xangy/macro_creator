@@ -58,6 +58,9 @@ bluestacks-macro = "bluestacks_macro.__main__:main"
 export-macro = "bluestacks_macro.exporter:main"
 
 [dependency-groups]
+build = [
+    "pyinstaller==6.19.0",
+]
 dev = [
     "pytest>=7.0",
     "pytest-cov>=4.1,<7",

@@ -1,0 +1,280 @@
+{
+  "artifacts": [
+    {
+      "name": "tesseract",
+      "kind": "bottle",
+      "url": "https://ghcr.io/v2/homebrew/core/tesseract/blobs/sha256:14d926e272b15e66c191a55f51a142b5bee5c4174dea1ad5f37bbd37468ee850",
+      "sha256": "14d926e272b15e66c191a55f51a142b5bee5c4174dea1ad5f37bbd37468ee850"
+    },
+    {
+      "name": "gettext",
+      "kind": "bottle",
+      "url": "https://ghcr.io/v2/homebrew/core/gettext/blobs/sha256:98a116d35792ccd730360ffc8c0d8fc5799b2282b96bb7696192c573f064a331",
+      "sha256": "98a116d35792ccd730360ffc8c0d8fc5799b2282b96bb7696192c573f064a331"
+    },
+    {
+      "name": "libunistring",
+      "kind": "bottle",
+      "url": "https://ghcr.io/v2/homebrew/core/libunistring/blobs/sha256:5001abe192babcfaf0f97ad322e2e59958d0d991de3da9f2e941b24924b8a2b8",
+      "sha256": "5001abe192babcfaf0f97ad322e2e59958d0d991de3da9f2e941b24924b8a2b8"
+    },
+    {
+      "name": "json-c",
+      "kind": "bottle",
+      "url": "https://ghcr.io/v2/homebrew/core/json-c/blobs/sha256:5624048dbb067f1a6d3784081029c3d738edeefd57188ce6724bb93d01aa53aa",
+      "sha256": "5624048dbb067f1a6d3784081029c3d738edeefd57188ce6724bb93d01aa53aa"
+    },
+    {
+      "name": "freetype",
+      "kind": "bottle",
+      "url": "https://ghcr.io/v2/homebrew/core/freetype/blobs/sha256:74ee3577ff475f019e379070f89dca205e9d90742fe18623722ea455482a4d05",
+      "sha256": "74ee3577ff475f019e379070f89dca205e9d90742fe18623722ea455482a4d05"
+    },
+    {
+      "name": "libpng",
+      "kind": "bottle",
+      "url": "https://ghcr.io/v2/homebrew/core/libpng/blobs/sha256:6461c4dde6a693b559c531357b32126bd649ab67f53db5a5b70c25a5c12de4f1",
+      "sha256": "6461c4dde6a693b559c531357b32126bd649ab67f53db5a5b70c25a5c12de4f1"
+    },
+    {
+      "name": "brotli",
+      "kind": "bottle",
+      "url": "https://ghcr.io/v2/homebrew/core/brotli/blobs/sha256:7b92f3978056e44ac3f4bb6f5fc1ec31278a6b5972706236e8988e7c255cb3d4",
+      "sha256": "7b92f3978056e44ac3f4bb6f5fc1ec31278a6b5972706236e8988e7c255cb3d4"
+    },
+    {
+      "name": "pango",
+      "kind": "bottle",
+      "url": "https://ghcr.io/v2/homebrew/core/pango/blobs/sha256:5b6ff64dcceaf3e971b903dce9b9e0eba6eb44da3092159ea334237b10d27761",
+      "sha256": "5b6ff64dcceaf3e971b903dce9b9e0eba6eb44da3092159ea334237b10d27761"
+    },
+    {
+      "name": "libthai",
+      "kind": "bottle",
+      "url": "https://ghcr.io/v2/homebrew/core/libthai/blobs/sha256:428726b804e7bb80faef7381ba27b0be1a0087e54746d0f355c0af7575220ac6",
+      "sha256": "428726b804e7bb80faef7381ba27b0be1a0087e54746d0f355c0af7575220ac6"
+    },
+    {
+      "name": "libdatrie",
+      "kind": "bottle",
+      "url": "https://ghcr.io/v2/homebrew/core/libdatrie/blobs/sha256:59dcf66f922dd1edaa379fb0ef30034585a7a1760ad0887c95afc0ff00ea667c",
+      "sha256": "59dcf66f922dd1edaa379fb0ef30034585a7a1760ad0887c95afc0ff00ea667c"
+    },
+    {
+      "name": "harfbuzz",
+      "kind": "bottle",
+      "url": "https://ghcr.io/v2/homebrew/core/harfbuzz/blobs/sha256:2ff0502456c4f74bed13cba420f13e25e4ddf511f91259958eeda940df48475e",
+      "sha256": "2ff0502456c4f74bed13cba420f13e25e4ddf511f91259958eeda940df48475e"
+    },
+    {
+      "name": "icu4c@79",
+      "kind": "bottle",
+      "url": "https://ghcr.io/v2/homebrew/core/icu4c/79/blobs/sha256:7d05da26db392a008abe89706adcf8b089e08d3431535ac95a5c984ceda88153",
+      "sha256": "7d05da26db392a008abe89706adcf8b089e08d3431535ac95a5c984ceda88153"
+    },
+    {
+      "name": "graphite2",
+      "kind": "bottle",
+      "url": "https://ghcr.io/v2/homebrew/core/graphite2/blobs/sha256:bcbf8282acc59c6ed6a0c9a7cf076935735c21de1495bb4e22c3d6bf32f31ee0",
+      "sha256": "bcbf8282acc59c6ed6a0c9a7cf076935735c21de1495bb4e22c3d6bf32f31ee0"
+    },
+    {
+      "name": "glib",
+      "kind": "bottle",
+      "url": "https://ghcr.io/v2/homebrew/core/glib/blobs/sha256:dd40f39cd7e7f58755022628bd75ff0a38fc18b92090339a99251f006cec2c15",
+      "sha256": "dd40f39cd7e7f58755022628bd75ff0a38fc18b92090339a99251f006cec2c15"
+    },
+    {
+      "name": "pcre2",
+      "kind": "bottle",
+      "url": "https://ghcr.io/v2/homebrew/core/pcre2/blobs/sha256:0ec47d18c50f5770db2b3f07b5b85644284cc6ee8e07e23b11d2727e95932b77",
+      "sha256": "0ec47d18c50f5770db2b3f07b5b85644284cc6ee8e07e23b11d2727e95932b77"
+    },
+    {
+      "name": "cairo",
+      "kind": "bottle",
+      "url": "https://ghcr.io/v2/homebrew/core/cairo/blobs/sha256:2eb1ea8f47088a4bddf68c052eef3ef5e52a5bc1369118d432db6bea2e363853",
+      "sha256": "2eb1ea8f47088a4bddf68c052eef3ef5e52a5bc1369118d432db6bea2e363853"
+    },
+    {
+      "name": "pixman",
+      "kind": "bottle",
+      "url": "https://ghcr.io/v2/homebrew/core/pixman/blobs/sha256:86f5fc013d2b22bbe41c1c14661287bf8e8e4c3ac95cd05b08b886d24918fe34",
+      "sha256": "86f5fc013d2b22bbe41c1c14661287bf8e8e4c3ac95cd05b08b886d24918fe34"
+    },
+    {
+      "name": "lzo",
+      "kind": "bottle",
+      "url": "https://ghcr.io/v2/homebrew/core/lzo/blobs/sha256:6bb0401c41a18fd37071ec9591fe053a808f07552ff7ea22542faa470eb8e589",
+      "sha256": "6bb0401c41a18fd37071ec9591fe053a808f07552ff7ea22542faa470eb8e589"
+    },
+    {
+      "name": "libxrender",
+      "kind": "bottle",
+      "url": "https://ghcr.io/v2/homebrew/core/libxrender/blobs/sha256:d281b755455ee77f28bcf83c93501b525d7eb2c7a4b8eb8fdf640ee2c6e4b69b",
+      "sha256": "d281b755455ee77f28bcf83c93501b525d7eb2c7a4b8eb8fdf640ee2c6e4b69b"
+    },
+    {
+      "name": "xorgproto",
+      "kind": "bottle",
+      "url": "https://ghcr.io/v2/homebrew/core/xorgproto/blobs/sha256:8327b24ee8a0d4b3cd9dfb6d49eb20a80484c0f25535be6e726d1b908f444514",
+      "sha256": "8327b24ee8a0d4b3cd9dfb6d49eb20a80484c0f25535be6e726d1b908f444514"
+    },
+    {
+      "name": "libx11",
+      "kind": "bottle",
+      "url": "https://ghcr.io/v2/homebrew/core/libx11/blobs/sha256:fdc6503c67fb5814bf7de665629b8dbda0807eda7b07d3c2668807768b4ae103",
+      "sha256": "fdc6503c67fb5814bf7de665629b8dbda0807eda7b07d3c2668807768b4ae103"
+    },
+    {
+      "name": "libxcb",
+      "kind": "bottle",
+      "url": "https://ghcr.io/v2/homebrew/core/libxcb/blobs/sha256:cce8d9e12c3f0b2fdbffbb3f7ba02f7e25cf3fa495b3e759d34a6264599543b3",
+      "sha256": "cce8d9e12c3f0b2fdbffbb3f7ba02f7e25cf3fa495b3e759d34a6264599543b3"
+    },
+    {
+      "name": "libxdmcp",
+      "kind": "bottle",
+      "url": "https://ghcr.io/v2/homebrew/core/libxdmcp/blobs/sha256:b09a915dae5b45371a86f20a4ccce13c16c7a8eadc843b665e91bc5b2d2143ce",
+      "sha256": "b09a915dae5b45371a86f20a4ccce13c16c7a8eadc843b665e91bc5b2d2143ce"
+    },
+    {
+      "name": "libxau",
+      "kind": "bottle",
+      "url": "https://ghcr.io/v2/homebrew/core/libxau/blobs/sha256:e8a5fedbd9e5c49f10006171decc5b1e56c48fbd4267e7668f813e47c0da984f",
+      "sha256": "e8a5fedbd9e5c49f10006171decc5b1e56c48fbd4267e7668f813e47c0da984f"
+    },
+    {
+      "name": "libxext",
+      "kind": "bottle",
+      "url": "https://ghcr.io/v2/homebrew/core/libxext/blobs/sha256:71225436c92940977248a28433951e8e26732d3a9eed954ce1999a770f93f98e",
+      "sha256": "71225436c92940977248a28433951e8e26732d3a9eed954ce1999a770f93f98e"
+    },
+    {
+      "name": "fontconfig",
+      "kind": "bottle",
+      "url": "https://ghcr.io/v2/homebrew/core/fontconfig/blobs/sha256:cec32d9ebf57d27a1c7e7b306d6fa3fdbbaeccfeec06d14ab5a6d46662b1820b",
+      "sha256": "cec32d9ebf57d27a1c7e7b306d6fa3fdbbaeccfeec06d14ab5a6d46662b1820b"
+    },
+    {
+      "name": "fribidi",
+      "kind": "bottle",
+      "url": "https://ghcr.io/v2/homebrew/core/fribidi/blobs/sha256:a6b2601a1cfa7c14ecc0b98a2018a5ec1b11a8ca939918442b770964abf601ca",
+      "sha256": "a6b2601a1cfa7c14ecc0b98a2018a5ec1b11a8ca939918442b770964abf601ca"
+    },
+    {
+      "name": "libarchive",
+      "kind": "bottle",
+      "url": "https://ghcr.io/v2/homebrew/core/libarchive/blobs/sha256:93fd0ff4cb92c465817383520120baae8d404fb1c97e7bd1c48ed2d23687ab4e",
+      "sha256": "93fd0ff4cb92c465817383520120baae8d404fb1c97e7bd1c48ed2d23687ab4e"
+    },
+    {
+      "name": "zstd",
+      "kind": "bottle",
+      "url": "https://ghcr.io/v2/homebrew/core/zstd/blobs/sha256:7c49194de54641895c5c965446472552d4619e30170eb8fd9d10eef223919730",
+      "sha256": "7c49194de54641895c5c965446472552d4619e30170eb8fd9d10eef223919730"
+    },
+    {
+      "name": "xz",
+      "kind": "bottle",
+      "url": "https://ghcr.io/v2/homebrew/core/xz/blobs/sha256:b0519a63e2489668884ccf7260a35a8357f65c72b44659ef993f424bcdd428bd",
+      "sha256": "b0519a63e2489668884ccf7260a35a8357f65c72b44659ef993f424bcdd428bd"
+    },
+    {
+      "name": "lz4",
+      "kind": "bottle",
+      "url": "https://ghcr.io/v2/homebrew/core/lz4/blobs/sha256:69c0c38e660f81b36bbd165a77d7619d2b8b6b175bf670a4840aaaaddd86a520",
+      "sha256": "69c0c38e660f81b36bbd165a77d7619d2b8b6b175bf670a4840aaaaddd86a520"
+    },
+    {
+      "name": "libb2",
+      "kind": "bottle",
+      "url": "https://ghcr.io/v2/homebrew/core/libb2/blobs/sha256:cc4304b760722128b914944f85788795f1f02de3072d1fd8e921b836b508776f",
+      "sha256": "cc4304b760722128b914944f85788795f1f02de3072d1fd8e921b836b508776f"
+    },
+    {
+      "name": "leptonica",
+      "kind": "bottle",
+      "url": "https://ghcr.io/v2/homebrew/core/leptonica/blobs/sha256:305a35821bb0d618e614c791e7fcd9e58e92b08d5763b4b4e1dbdcf69619d034",
+      "sha256": "305a35821bb0d618e614c791e7fcd9e58e92b08d5763b4b4e1dbdcf69619d034"
+    },
+    {
+      "name": "webp",
+      "kind": "bottle",
+      "url": "https://ghcr.io/v2/homebrew/core/webp/blobs/sha256:3f5c1ccc592312b2170bc1ea673f902aa65fc479aa9a4c308ff0b1b1a35315fe",
+      "sha256": "3f5c1ccc592312b2170bc1ea673f902aa65fc479aa9a4c308ff0b1b1a35315fe"
+    },
+    {
+      "name": "jpeg-turbo",
+      "kind": "bottle",
+      "url": "https://ghcr.io/v2/homebrew/core/jpeg-turbo/blobs/sha256:802413c7772789ae8c9d0444042e9a766bcff1beae3919ea5716022aa9dafce7",
+      "sha256": "802413c7772789ae8c9d0444042e9a766bcff1beae3919ea5716022aa9dafce7"
+    },
+    {
+      "name": "giflib",
+      "kind": "bottle",
+      "url": "https://ghcr.io/v2/homebrew/core/giflib/blobs/sha256:cfd0ce71b021f10c57fe01270b77703a82c56032afd078a48d7ad48c603ae0de",
+      "sha256": "cfd0ce71b021f10c57fe01270b77703a82c56032afd078a48d7ad48c603ae0de"
+    },
+    {
+      "name": "openjpeg",
+      "kind": "bottle",
+      "url": "https://ghcr.io/v2/homebrew/core/openjpeg/blobs/sha256:5f2c17c1be495ddc03d00c721b7144f63e9f5098cbee3147cb67610f3875a516",
+      "sha256": "5f2c17c1be495ddc03d00c721b7144f63e9f5098cbee3147cb67610f3875a516"
+    },
+    {
+      "name": "little-cms2",
+      "kind": "bottle",
+      "url": "https://ghcr.io/v2/homebrew/core/little-cms2/blobs/sha256:e04ebf2fc43c8ea39680a2255da8b6a7060ee38e5e1f159c8182c6344dd4c679",
+      "sha256": "e04ebf2fc43c8ea39680a2255da8b6a7060ee38e5e1f159c8182c6344dd4c679"
+    },
+    {
+      "name": "libtiff",
+      "kind": "bottle",
+      "url": "https://ghcr.io/v2/homebrew/core/libtiff/blobs/sha256:e971adc15ce3387a9c68a10ff1cf431755faf0e86b9d3a6daf668efc2f6f31d8",
+      "sha256": "e971adc15ce3387a9c68a10ff1cf431755faf0e86b9d3a6daf668efc2f6f31d8"
+    },
+    {
+      "name": "adb",
+      "kind": "zip",
+      "url": "https://dl.google.com/android/repository/platform-tools_r35.0.2-darwin.zip",
+      "sha256": "1820078db90bf21628d257ff052528af1c61bb48f754b3555648f5652fa35d78"
+    },
+    {
+      "name": "eng",
+      "kind": "data",
+      "url": "https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/4.1.0/eng.traineddata",
+      "sha256": "7d4322bd2a7749724879683fc3912cb542f19906c83bcc1a52132556427170b2"
+    },
+    {
+      "name": "osd",
+      "kind": "data",
+      "url": "https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/4.1.0/osd.traineddata",
+      "sha256": "9cf5d576fcc47564f11265841e5ca839001e7e6f38ff7f7aacf46d15a96b00ff"
+    },
+    {
+      "name": "CPython",
+      "kind": "license",
+      "url": "https://raw.githubusercontent.com/python/cpython/v3.12.13/LICENSE",
+      "sha256": "3b2f81fe21d181c499c59a256c8e1968455d6689d269aa85373bfb6af41da3bf"
+    },
+    {
+      "name": "tessdata-fast",
+      "kind": "license",
+      "url": "https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/4.1.0/LICENSE",
+      "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+    },
+    {
+      "name": "Tcl",
+      "kind": "license",
+      "url": "https://raw.githubusercontent.com/tcltk/tcl/core-8-6-16/license.terms",
+      "sha256": "c0a69a2bfd757361ec7e6143973b103c90409316b49e9c88db26ad6388e79f16"
+    },
+    {
+      "name": "Tk",
+      "kind": "license",
+      "url": "https://raw.githubusercontent.com/tcltk/tk/core-8-6-16/license.terms",
+      "sha256": "2cde822b93ca16ae535c954b7dfe658b4ad10df2a193628d1b358f1765e8b198"
+    }
+  ]
+}

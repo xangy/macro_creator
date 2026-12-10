@@ -7,11 +7,14 @@ import tkinter as tk
 from tkinter import ttk, messagebox, filedialog, scrolledtext
 import threading
 import sys
+import subprocess
+import time
 from contextlib import contextmanager
 from io import StringIO
 from pathlib import Path
 
 from ..adb.connector import ADBConnector
+from ..runtime import data_directory, data_path, packaged, import_existing_data
 from ..core import MacroExecutor, Macro, MacroAction
 from ..core.macro import validate_random_wait_range
 from ..tools import TemplateManager
@@ -109,6 +112,11 @@ class MacroCreatorGUI:
                 side=tk.LEFT, padx=5, pady=5)
             self.notebook = ttk.Notebook(root, style="DeviceTabs.TNotebook")
             self.notebook.grid(row=1, column=0, sticky=(tk.W, tk.E, tk.N, tk.S))
+            ttk.Button(toolbar, text="Import Existing Data", command=self.import_data).pack(
+                side=tk.LEFT, padx=5, pady=5)
+            ttk.Button(toolbar, text="Open Data Folder", command=self.open_data_folder).pack(
+                side=tk.LEFT, padx=5, pady=5)
+            self.root.protocol("WM_DELETE_WINDOW", self.quit_app)
             self.sessions = []
             self.device_candidates = ["127.0.0.1:5555"]
             self.close_icon = tk.PhotoImage(master=root, width=14, height=14)
@@ -147,6 +155,38 @@ class MacroCreatorGUI:
         # populate template list now that widgets exist
         self.refresh_template_list()
         
+    def import_data(self):
+        source = filedialog.askdirectory(title="Choose a folder containing macros and templates")
+        if not source:
+            return
+        try:
+            copied, skipped = import_existing_data(source)
+            for session in self.tab_host.sessions:
+                session.refresh_macro_list()
+                session.refresh_template_list()
+            messagebox.showinfo("Import Complete", f"Imported {copied} files; skipped {skipped} existing files")
+        except OSError as exc:
+            messagebox.showerror("Import Failed", str(exc))
+
+    def open_data_folder(self):
+        subprocess.Popen(["open", str(data_directory())])
+
+    def quit_app(self):
+        """Request cancellation before disconnecting and destroying the window."""
+        for session in self.sessions:
+            session.stop_execution()
+        self._finish_quit(time.monotonic() + 5)
+
+    def _finish_quit(self, deadline):
+        if any(session.is_executing for session in self.sessions) and time.monotonic() < deadline:
+            self.root.after(50, self._finish_quit, deadline)
+            return
+        for session in self.sessions:
+            session.closed = True
+            if session.adb.connected:
+                session.adb.disconnect()
+        self.root.destroy()
+
     def add_device_tab(self):
         """Create an independent editor and executor for another device."""
         return MacroCreatorGUI(self.root, tab_host=self.tab_host)
@@ -644,9 +684,10 @@ class MacroCreatorGUI:
         screenshot = self.adb.capture_screenshot()
         if screenshot is not None:
             import cv2
-            cv2.imwrite("test_screenshot.png", screenshot)
-            self.log("✓ Screenshot saved as test_screenshot.png")
-            messagebox.showinfo("Success", "Screenshot saved as test_screenshot.png")
+            filename = data_path("screenshots/test_screenshot.png") if packaged() else Path("test_screenshot.png")
+            cv2.imwrite(str(filename), screenshot)
+            self.log(f"✓ Screenshot saved as {filename}")
+            messagebox.showinfo("Success", f"Screenshot saved as {filename}")
         else:
             self.log("✗ Failed to capture screenshot")
     
@@ -722,7 +763,7 @@ class MacroCreatorGUI:
         macro_name = self.macro_listbox.get(selection[0])
         
         if messagebox.askyesno("Confirm Delete", f"Delete macro '{macro_name}'?"):
-            filepath = Path("macros") / f"{macro_name}.json"
+            filepath = data_path("macros") / f"{macro_name}.json"
             if filepath.exists():
                 filepath.unlink()
                 self.log(f"✓ Macro deleted: {macro_name}")

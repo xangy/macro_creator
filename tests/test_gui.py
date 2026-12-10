@@ -745,3 +745,41 @@ def test_failed_disconnection_preserves_button_and_executor(gui):
     gui.connect_btn.config.assert_called_with(text='Disconnect')
     assert gui.executor is executor
     gui.status_label.config.assert_not_called()
+
+
+def test_import_data_refreshes_tabs_and_reports_conflicts(gui):
+    with patch('bluestacks_macro.gui.main.filedialog.askdirectory', return_value='selected'), patch(
+        'bluestacks_macro.gui.main.import_existing_data', return_value=(3, 1)
+    ) as importer, patch('bluestacks_macro.gui.main.messagebox.showinfo') as message:
+        gui.import_data()
+    importer.assert_called_once_with('selected')
+    assert 'Imported 3 files' in message.call_args.args[1]
+    with patch('bluestacks_macro.gui.main.filedialog.askdirectory', return_value=''):
+        gui.import_data()
+    with patch('bluestacks_macro.gui.main.filedialog.askdirectory', return_value='selected'), patch(
+        'bluestacks_macro.gui.main.import_existing_data', side_effect=OSError('unreadable')
+    ), patch('bluestacks_macro.gui.main.messagebox.showerror') as error:
+        gui.import_data()
+    error.assert_called_once_with('Import Failed', 'unreadable')
+
+
+def test_open_data_folder_uses_finder(gui):
+    with patch('bluestacks_macro.gui.main.subprocess.Popen') as open_folder:
+        gui.open_data_folder()
+    assert open_folder.call_args.args[0] == ['open', str(__import__('pathlib').Path.cwd())]
+
+
+def test_quitting_stops_all_tabs_and_disconnects(gui):
+    other = gui.add_device_tab()
+    for session in (gui, other):
+        session.adb = Mock(connected=True)
+        session.is_executing = True
+        session.execution_stop_event = threading.Event()
+    gui.quit_app()
+    assert all(session.execution_stop_event.is_set() for session in (gui, other))
+    gui.root.destroy.assert_not_called()
+    gui._finish_quit(0)
+    for session in (gui, other):
+        session.adb.disconnect.assert_called_once()
+        assert session.closed
+    gui.root.destroy.assert_called_once()

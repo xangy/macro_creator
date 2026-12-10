@@ -1,5 +1,7 @@
 """ADB connector implementation."""
 
+from ..runtime import tool_path
+
 import subprocess
 import socket
 import time
@@ -27,11 +29,11 @@ class ADBConnector:
         """Connect to BlueStacks via ADB"""
         try:
             # Ensure ADB is running without interrupting other device sessions
-            subprocess.run(["adb", "start-server"], check=True, capture_output=True)
+            subprocess.run([tool_path("adb"), "start-server"], check=True, capture_output=True)
             
             # Connect to BlueStacks
             result = subprocess.run(
-                ["adb", "connect", self.device_id],
+                [tool_path("adb"), "connect", self.device_id],
                 capture_output=True,
                 text=True,
                 timeout=10
@@ -78,7 +80,7 @@ class ADBConnector:
         """
         try:
             # Keep the shared ADB server running without interrupting other devices
-            subprocess.run(["adb", "start-server"], check=True, capture_output=True)
+            subprocess.run([tool_path("adb"), "start-server"], check=True, capture_output=True)
 
             # optionally probe local BlueStacks ports before asking for device list
             connected_ports: List[int] = []
@@ -100,7 +102,7 @@ class ADBConnector:
                     try:
                         # use check=True so a non-zero return code raises
                         subprocess.run(
-                            ["adb", "connect", addr],
+                            [tool_path("adb"), "connect", addr],
                             capture_output=True,
                             text=True,
                             timeout=3,
@@ -120,7 +122,7 @@ class ADBConnector:
                 open_ports = connected_ports
 
             result = subprocess.run(
-                ["adb", "devices"],
+                [tool_path("adb"), "devices"],
                 capture_output=True,
                 text=True,
                 timeout=10,
@@ -148,7 +150,7 @@ class ADBConnector:
     def disconnect(self):
         """Disconnect from BlueStacks"""
         try:
-            subprocess.run(["adb", "disconnect", self.device_id], capture_output=True)
+            subprocess.run([tool_path("adb"), "disconnect", self.device_id], capture_output=True)
             self.connected = False
             print("✓ Disconnected from BlueStacks")
         except Exception as e:
@@ -160,7 +162,7 @@ class ADBConnector:
             raise ConnectionError("Not connected to BlueStacks. Call connect() first.")
         
         try:
-            cmd = ["adb", "-s", self.device_id] + command
+            cmd = [tool_path("adb"), "-s", self.device_id] + command
             result = subprocess.run(cmd, capture_output=True, text=True, timeout=30)
             return result.stdout
         except Exception as e:
@@ -186,7 +188,7 @@ class ADBConnector:
             
             # Pull screenshot from device
             result = subprocess.run(
-                ["adb", "-s", self.device_id, "exec-out", "screencap", "-p"],
+                [tool_path("adb"), "-s", self.device_id, "exec-out", "screencap", "-p"],
                 capture_output=True,
                 timeout=10
             )
