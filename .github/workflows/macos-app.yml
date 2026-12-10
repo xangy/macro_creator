@@ -11,14 +11,14 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v7
         with:
           version: '0.10.9'
       - run: uv sync --locked --group build
       - run: uv run --locked --group build pytest -q
       - run: uv run --locked --group build python scripts/build_macos.py
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: Macro-Creator-macOS-arm64
           path: |
