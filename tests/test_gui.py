@@ -783,3 +783,38 @@ def test_quitting_stops_all_tabs_and_disconnects(gui):
         session.adb.disconnect.assert_called_once()
         assert session.closed
     gui.root.destroy.assert_called_once()
+
+
+def test_retry_editor_adds_sequence_and_rejects_invalid_count(gui):
+    gui.action_type.get.return_value = 'find_and_tap'
+    gui.on_action_type_change(None)
+    gui.current_macro = Macro('retry')
+    fields(gui, dict(image='a.png', retry_count='2'))
+    gui.retry_actions = [MacroAction('tap', x=1, y=2).to_dict()]
+    gui.add_action()
+    assert gui.current_macro.actions[0].params['retry_actions'] == gui.retry_actions
+    fields(gui, dict(image='a.png', retry_count='-1'))
+    gui.add_action()
+    assert len(gui.current_macro.actions) == 1
+    with patch('macro_creator.gui.main.RetryActionsEditor') as editor:
+        gui.edit_retry_actions()
+        editor.call_args.args[2]([])
+    assert gui.retry_actions == []
+
+
+def test_retry_window_reuses_editor_and_saves_or_cancels(gui):
+    from macro_creator.gui.main import RetryActionsEditor
+    callbacks = {}
+    def button(*args, **kwargs):
+        callbacks[kwargs['text']] = kwargs.get('command')
+        return MagicMock()
+    original = [MacroAction('wait', seconds=0).to_dict()]
+    saved = Mock()
+    with patch('macro_creator.gui.main.ttk.Button', side_effect=button):
+        editor = RetryActionsEditor(gui, original, saved)
+        assert editor.current_macro.actions[0].to_dict() == original[0]
+        editor.current_macro.actions.append(MacroAction('tap', x=2, y=3))
+        callbacks['Save Retry Actions']()
+        assert len(saved.call_args.args[0]) == 2
+        callbacks['Cancel']()
+    assert len(original) == 1

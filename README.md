@@ -56,21 +56,53 @@ Capture templates at the resolution and appearance used during execution. Pick d
 | `wait` | `seconds` | Fixed delay; decimals supported |
 | `random_wait` | `min_seconds`, `max_seconds` | Fresh uniform sample each execution; finite bounds satisfying `0 <= min_seconds <= max_seconds` |
 | `type` | `text` | Sends text character by character through ADB input |
-| `find_and_tap` | `image` | `timeout=10`, `region`, `strictness="strict"`, `threshold`; taps the match center |
+| `find_and_tap` | `image` | `timeout=10`, `region`, `strictness="strict"`, `threshold`, `retry_count=0`, `retry_actions=[]`; taps the match center |
 | `wait_for_image` | `image` | `timeout=30`, `region`, `strictness="strict"`, `threshold` |
 | `check_text` | `text` | `region`; case-insensitive substring check using OCR |
 | `screenshot` | None | `filename`; saved under `macros/`, defaults to a timestamped PNG in the executor |
 
-The GUI supplies `screenshot.png` as its initial screenshot filename. All image paths are relative to `templates/` in the normal GUI workflow. `strictness` and `threshold` can be set in JSON or Python; the GUI currently has no fields for them.
+The GUI supplies `screenshot.png` as its initial screenshot filename. All image paths are relative to `templates/` in the normal GUI workflow. `strictness` and `threshold` can be set in the GUI, JSON, or Python.
 
 Image search uses ORB features and homography validation, then normalized template matching as a fallback. Strictness selects fallback thresholds of 0.85 (`strict`), 0.80 (`normal`), or 0.70 (`loose`). An explicit `threshold` overrides that value. `loose` also relaxes ORB matching criteria. The fallback threshold does not filter successful ORB matches.
 
 Current failure behavior matters when designing a sequence:
 
-- Image search logs a timeout but returns success; a failed screenshot capture during image search also returns success. These actions therefore do not guarantee the next action waits for the target.
+- With retries disabled, image search retains its existing permissive behavior: timeout or failed screenshot capture returns success. With `find_and_tap` retries enabled, these outcomes trigger recovery and eventually return failure if attempts are exhausted.
 - Other reported action failures stop a single run. Loop execution continues past failures until stopped.
 - ADB command errors are logged by the connector and may not propagate as action failures.
-- Saved sequences have no built-in conditions or branching. Such control flow requires Python code.
+- `find_and_tap` supports a recovery sequence before each retry. Other conditions or branching require Python code.
+
+### Retry a find-and-tap
+
+In the action editor, set **Retries after first attempt** and open **Retry Actions**.
+Build the recovery sequence with the usual action editor, reorder or delete steps,
+then click **Save Retry Actions**. Cancel discards changes. Every supported action
+is available, including `find_and_tap` with its own retry settings.
+
+`retry_count` is the number of additional attempts: `3` means at most four searches.
+Each search gets the full `timeout`. After a failed search, the recovery sequence
+runs in order before searching again. Success stops retries immediately. A reported
+recovery-action failure aborts the parent action; Stop cancels recovery and searches.
+No recovery actions run after the final failed attempt. An empty sequence retries
+immediately. The default `0` disables retries. Existing loop mode still continues
+past reported action failures.
+
+Python example (recovery actions can also be serialized action dictionaries):
+
+```python
+from macro_creator.api import MacroBuilder, MacroAction
+
+macro = (MacroBuilder().create("open_menu")
+    .find_and_tap("menu.png", timeout=5, retry_count=3, retry_actions=[
+        MacroAction("tap", x=100, y=200),
+        MacroAction("wait", seconds=1),
+        MacroAction("find_and_tap", image="dismiss.png", timeout=2),
+    ]).build())
+```
+
+In JSON, use `retry_count` and `retry_actions` inside the `find_and_tap` params.
+Each retry action uses the usual `{"type": "tap", "params": {"x": 100, "y": 200}}`
+shape. Retry settings survive save/load and script export.
 
 ## Saved JSON
 

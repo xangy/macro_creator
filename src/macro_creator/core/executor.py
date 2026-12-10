@@ -11,7 +11,7 @@ from typing import Optional, List
 import cv2
 
 from ..runtime import data_path, packaged
-from .macro import Macro, MacroAction, validate_random_wait_range
+from .macro import Macro, MacroAction, validate_random_wait_range, validate_retry_settings
 from ..detection.image_detector import ImageDetector
 from ..detection.text_reader import TextReader
 from ..adb.connector import ADBConnector
@@ -32,7 +32,7 @@ class MacroExecutor:
         self.macros_dir.mkdir(exist_ok=True)
         self.templates_dir.mkdir(exist_ok=True)
     
-    def _find_image_with_timeout(self, image_filename: str, timeout: float, region=None, should_tap=False, **detection_params) -> bool:
+    def _find_image_with_timeout(self, image_filename: str, timeout: float, region=None, should_tap=False, failure_is_success=True, **detection_params) -> bool:
         """
         Helper to find image with timeout, optionally tapping it.
         
@@ -71,8 +71,7 @@ class MacroExecutor:
                 return False
             screenshot = self.adb.capture_screenshot()
             if screenshot is None:
-                # return False
-                return True
+                return failure_is_success
             
             if self._stop_event.is_set():
                 return False
@@ -90,8 +89,7 @@ class MacroExecutor:
                 return False
         
         print(f"✗ Timeout waiting for image: {image_filename}")
-        # return False
-        return True
+        return failure_is_success
     
     def execute_action(self, action: MacroAction) -> bool:
         """
@@ -137,13 +135,29 @@ class MacroExecutor:
                 # Extract optional detection parameters
                 strictness = params.get("strictness", "strict")
                 threshold = params.get("threshold")
-                return self._find_image_with_timeout(
-                    params["image"], timeout, region, 
-                    should_tap=True,
-                    strictness=strictness,
-                    threshold=threshold
+                retry_count, retry_actions = validate_retry_settings(
+                    params.get("retry_count", 0), params.get("retry_actions")
                 )
-                    
+                for attempt in range(retry_count + 1):
+                    if self._stop_event.is_set():
+                        return False
+                    found = self._find_image_with_timeout(
+                        params["image"], timeout, region, should_tap=True,
+                        strictness=strictness, threshold=threshold,
+                        failure_is_success=retry_count == 0,
+                    )
+                    if self._stop_event.is_set():
+                        return False
+                    if found:
+                        return True
+                    if attempt == retry_count:
+                        return False
+                    print(f"↻ Retry {attempt + 1}/{retry_count}: running retry actions")
+                    for item in retry_actions:
+                        if not self.execute_action(MacroAction.from_dict(item)):
+                            return False
+                return False
+
             elif action_type == "wait_for_image":
                 timeout = params.get("timeout", 30)
                 region = params.get("region")

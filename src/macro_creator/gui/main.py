@@ -3,6 +3,7 @@ Main GUI Application for Macro Creator
 Provides a user-friendly interface for creating, editing, and executing macros
 """
 
+import copy
 import tkinter as tk
 from tkinter import ttk, messagebox, filedialog, scrolledtext
 import threading
@@ -16,7 +17,7 @@ from pathlib import Path
 from ..adb.connector import ADBConnector
 from ..runtime import data_directory, data_path, packaged, import_existing_data
 from ..core import MacroExecutor, Macro, MacroAction
-from ..core.macro import validate_random_wait_range
+from ..core.macro import validate_random_wait_range, validate_retry_settings
 from ..tools import TemplateManager
 from .dialogs import CoordinatePicker, RegionPicker, SwipePicker
 
@@ -484,6 +485,7 @@ class MacroCreatorGUI:
         for widget in self.param_frame.winfo_children():
             widget.destroy()
         self.param_widgets.clear()
+        self.retry_actions = []
         
         action_type = self.action_type.get()
         
@@ -523,6 +525,11 @@ class MacroCreatorGUI:
             ttk.Button(self.param_frame, text="Browse", 
                       command=lambda: self.browse_image("image")).grid(row=0, column=4, padx=5)
             
+            self.add_param_field("retry_count", "Retries after first attempt (0 = off):", 8, default="0")
+            self.retry_actions_button = ttk.Button(
+                self.param_frame, text="Retry Actions (0)…", command=self.edit_retry_actions)
+            self.retry_actions_button.grid(row=9, column=0, columnspan=2, pady=5)
+
         elif action_type == 'wait_for_image':
             self.add_param_field("image", "Image filename:", 0, widget_type="entry")
             self.add_param_field("timeout", "Timeout (s):", 1, default="30")
@@ -871,7 +878,7 @@ class MacroCreatorGUI:
             
             # Convert numeric values
             if name in ["x", "y", "x1", "y1", "x2", "y2", "duration", "timeout", 
-                        "region_x", "region_y", "region_w", "region_h"]:
+                        "region_x", "region_y", "region_w", "region_h", "retry_count"]:
                 try:
                     value = int(value) if value else (100 if name == "duration" else 30)
                 except ValueError:
@@ -904,6 +911,17 @@ class MacroCreatorGUI:
                 messagebox.showwarning("Invalid Wait Range", str(exc))
                 return
 
+        if action_type == "find_and_tap":
+            count = params.get("retry_count", 0)
+            actions = copy.deepcopy(self.retry_actions)
+            try:
+                validate_retry_settings(count, actions)
+            except ValueError as exc:
+                messagebox.showwarning("Invalid Retry Settings", str(exc))
+                return
+            if count or actions:
+                params.update(retry_count=count, retry_actions=actions)
+
         # Create and add action
         action = MacroAction(action_type, **params)
         self.current_macro.add_action(action)
@@ -911,6 +929,13 @@ class MacroCreatorGUI:
         
         self.log(f"✓ Action added: {action_type}")
     
+    def edit_retry_actions(self):
+        """Edit recovery steps using the same action editor as the main macro."""
+        def apply(actions):
+            self.retry_actions = actions
+            self.retry_actions_button.config(text=f"Retry Actions ({len(actions)})…")
+        RetryActionsEditor(self, self.retry_actions, apply)
+
     def delete_action(self):
         """Delete selected action"""
         selection = self.actions_listbox.curselection()
@@ -1135,3 +1160,31 @@ class MacroCreatorGUI:
         self.console.configure(state='normal')
         self.console.delete(1.0, tk.END)
         self.console.configure(state='disabled')
+
+
+class RetryActionsEditor(MacroCreatorGUI):
+    """An isolated action editor sharing the parent device and templates."""
+
+    def __init__(self, parent, actions, on_save):
+        self.root = tk.Toplevel(parent.root)
+        self.root.title("Retry Actions — run before each retry")
+        self.root.geometry("760x900")
+        self.root.transient(parent.root)
+        self.adb = parent.adb
+        self.template_mgr = parent.template_mgr
+        self.log = parent.log
+        self.current_macro = Macro("Retry actions")
+        self.current_macro.actions = [MacroAction.from_dict(copy.deepcopy(a)) for a in actions]
+        self.setup_actions_frame(self.root)
+        self.actions_listbox.config(height=5)
+        self.refresh_actions_list()
+        self.setup_editor_frame(self.root)
+        buttons = ttk.Frame(self.root)
+        buttons.pack(fill=tk.X)
+
+        def save():
+            on_save([action.to_dict() for action in self.current_macro.actions])
+            self.root.destroy()
+
+        ttk.Button(buttons, text="Save Retry Actions", command=save).pack(side=tk.LEFT, padx=5, pady=5)
+        ttk.Button(buttons, text="Cancel", command=self.root.destroy).pack(side=tk.LEFT, padx=5)

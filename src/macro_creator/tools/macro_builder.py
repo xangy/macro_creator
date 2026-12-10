@@ -4,7 +4,7 @@ Fluent interface for building macros
 
 from typing import Optional, Tuple
 
-from ..core.macro import Macro, MacroAction, validate_random_wait_range
+from ..core.macro import Macro, MacroAction, validate_random_wait_range, validate_retry_settings
 
 
 class MacroBuilder:
@@ -46,15 +46,23 @@ class MacroBuilder:
         image: str,
         region: Optional[Tuple[int, int, int, int]] = None,
         timeout: int = 10,
+        retry_count: int = 0,
+        retry_actions=None,
     ) -> 'MacroBuilder':
         """Add find and tap action
 
         Args:
             image: template filename
             region: optional (x, y, w, h) search region
-            timeout: seconds to keep searching
+            timeout: seconds to keep searching per attempt
+            retry_count: additional attempts after the initial search
+            retry_actions: ordered MacroAction objects or action dictionaries
         """
         params = {"image": image, "timeout": timeout}
+        actions = [a.to_dict() if isinstance(a, MacroAction) else a for a in (retry_actions or [])]
+        validate_retry_settings(retry_count, actions)
+        if retry_count or actions:
+            params.update(retry_count=retry_count, retry_actions=actions)
         if region:
             params["region"] = region
         self.macro.add_action(MacroAction("find_and_tap", **params))

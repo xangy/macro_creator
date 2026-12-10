@@ -66,3 +66,28 @@ def validate_random_wait_range(min_seconds: float, max_seconds: float):
     if not 0 <= minimum <= maximum:
         raise ValueError("Wait bounds must satisfy 0 <= minimum <= maximum.")
     return minimum, maximum
+
+
+ACTION_TYPES = {
+    "tap", "swipe", "wait", "random_wait", "type", "find_and_tap",
+    "wait_for_image", "check_text", "screenshot",
+}
+
+
+def validate_retry_settings(retry_count=0, retry_actions=None):
+    """Validate additional attempts and JSON-serializable recovery actions."""
+    if isinstance(retry_count, bool) or not isinstance(retry_count, int) or retry_count < 0:
+        raise ValueError("Retry count must be a non-negative integer.")
+    if retry_actions is None:
+        retry_actions = []
+    if not isinstance(retry_actions, list):
+        raise ValueError("Retry actions must be a list.")
+    for item in retry_actions:
+        if (not isinstance(item, dict) or item.get("type") not in ACTION_TYPES
+                or not isinstance(item.get("params"), dict)):
+            raise ValueError("Each retry action must have a valid type and params object.")
+        if item["type"] == "find_and_tap":
+            validate_retry_settings(
+                item["params"].get("retry_count", 0), item["params"].get("retry_actions")
+            )
+    return retry_count, retry_actions
