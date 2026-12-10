@@ -18,12 +18,12 @@ for distribution in importlib.metadata.distributions():
 a = Analysis([str(root / 'packaging/launcher.py')], pathex=[str(root / 'src')],
              binaries=binaries, datas=datas, hiddenimports=['PIL._tkinter_finder'])
 pyz = PYZ(a.pure)
-exe = EXE(pyz, a.scripts, [], exclude_binaries=True, name='BlueStacks Macro Creator',
+exe = EXE(pyz, a.scripts, [], exclude_binaries=True, name='Macro Creator',
           debug=False, strip=False, upx=False, console=False, target_arch='arm64',
           codesign_identity=None)
-coll = COLLECT(exe, a.binaries, a.datas, strip=False, upx=False, name='BlueStacks Macro Creator')
-app = BUNDLE(coll, name='BlueStacks Macro Creator.app',
-             bundle_identifier='io.github.bluestacks-macro.creator',
-             info_plist={'CFBundleShortVersionString': importlib.metadata.version('bluestacks-macro-executor'),
-                         'CFBundleVersion': importlib.metadata.version('bluestacks-macro-executor'),
+coll = COLLECT(exe, a.binaries, a.datas, strip=False, upx=False, name='Macro Creator')
+app = BUNDLE(coll, name='Macro Creator.app',
+             bundle_identifier='io.github.macro-creator',
+             info_plist={'CFBundleShortVersionString': importlib.metadata.version('macro-creator'),
+                         'CFBundleVersion': importlib.metadata.version('macro-creator'),
                          'LSMinimumSystemVersion': '15.8.2', 'NSHighResolutionCapable': True})

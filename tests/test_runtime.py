@@ -5,7 +5,7 @@ from unittest.mock import Mock, patch
 
 import pytest
 
-from bluestacks_macro import runtime
+from macro_creator import runtime
 
 
 @pytest.fixture
@@ -34,7 +34,7 @@ def test_source_paths_keep_working_directory(tmp_path):
 
 
 def test_packaged_paths_ignore_working_directory(frozen, tmp_path, monkeypatch):
-    expected = tmp_path / 'Library/Application Support/BlueStacks Macro Creator'
+    expected = tmp_path / 'Library/Application Support/Macro Creator'
     assert runtime.data_directory() == expected
     assert runtime.tool_path('adb') == str(frozen / 'bin/adb')
     with patch.object(sys, 'stdout', io.StringIO()), patch.object(sys, 'stderr', io.StringIO()):
@@ -86,8 +86,8 @@ def test_import_preserves_nested_data_and_skips_conflicts(tmp_path):
 
 
 def test_packaged_executor_and_template_manager_share_persistent_storage(frozen):
-    from bluestacks_macro.core.executor import MacroExecutor
-    from bluestacks_macro.tools.template_manager import TemplateManager
+    from macro_creator.core.executor import MacroExecutor
+    from macro_creator.tools.template_manager import TemplateManager
     runtime.data_directory().mkdir(parents=True)
     executor = MacroExecutor(Mock())
     templates = TemplateManager()
@@ -96,7 +96,7 @@ def test_packaged_executor_and_template_manager_share_persistent_storage(frozen)
 
 
 def test_startup_failure_is_visible_in_packaged_app():
-    from bluestacks_macro import __main__ as entry
+    from macro_creator import __main__ as entry
     with patch.object(entry, 'initialize', side_effect=RuntimeError('missing tools')), patch.object(
         entry, 'packaged', return_value=True
     ), patch.object(entry.messagebox, 'showerror') as error:
@@ -110,7 +110,7 @@ def test_startup_failure_is_visible_in_packaged_app():
 
 
 def test_self_test_entrypoint_and_failure_exit():
-    from bluestacks_macro import __main__ as entry
+    from macro_creator import __main__ as entry
     with patch.object(sys, 'argv', ['app', '--self-test']), patch.object(entry, 'initialize'), patch.object(
         entry, 'self_test'
     ) as check:
@@ -125,7 +125,7 @@ def test_self_test_entrypoint_and_failure_exit():
 def test_runtime_self_test_exercises_tools_and_ocr():
     with patch('subprocess.run') as run, patch('pytesseract.image_to_string', return_value='MACRO TEST 123'), patch(
         'tkinter.Tk'
-    ) as root, patch('bluestacks_macro.gui.MacroCreatorGUI'):
+    ) as root, patch('macro_creator.gui.MacroCreatorGUI'):
         runtime.self_test()
         assert run.call_count == 2
         root.return_value.destroy.assert_called_once()
@@ -136,8 +136,8 @@ def test_runtime_self_test_exercises_tools_and_ocr():
 
 def test_packaged_macros_persist_across_executors_and_screenshots_are_separate(frozen):
     import numpy as np
-    from bluestacks_macro.core.executor import MacroExecutor
-    from bluestacks_macro.core.macro import Macro, MacroAction
+    from macro_creator.core.executor import MacroExecutor
+    from macro_creator.core.macro import Macro, MacroAction
     runtime.data_directory().mkdir(parents=True)
     runtime.data_path('screenshots').mkdir()
     adb = Mock()
@@ -154,7 +154,7 @@ def test_packaged_macros_persist_across_executors_and_screenshots_are_separate(f
 
 
 def test_self_test_data_override_is_limited_to_self_tests(frozen, tmp_path, monkeypatch):
-    monkeypatch.setenv('BLUESTACKS_MACRO_SELF_TEST_DATA', str(tmp_path / 'test-data'))
+    monkeypatch.setenv('MACRO_CREATOR_SELF_TEST_DATA', str(tmp_path / 'test-data'))
     assert runtime.data_directory() != tmp_path / 'test-data'
     monkeypatch.setattr(sys, 'argv', ['app', '--self-test'])
     assert runtime.data_directory() == tmp_path / 'test-data'

@@ -2,10 +2,10 @@ import json
 import unittest
 from unittest.mock import Mock, patch
 
-from bluestacks_macro.core.executor import MacroExecutor
-from bluestacks_macro.core.macro import Macro, MacroAction
-from bluestacks_macro.gui.main import MacroCreatorGUI
-from bluestacks_macro.tools.macro_builder import MacroBuilder
+from macro_creator.core.executor import MacroExecutor
+from macro_creator.core.macro import Macro, MacroAction
+from macro_creator.gui.main import MacroCreatorGUI
+from macro_creator.tools.macro_builder import MacroBuilder
 
 
 class RandomWaitTests(unittest.TestCase):
@@ -15,7 +15,7 @@ class RandomWaitTests(unittest.TestCase):
         executor._stop_event.is_set.return_value = False
         executor._stop_event.wait.return_value = False
         action = MacroAction('random_wait', min_seconds=1.5, max_seconds=4)
-        with patch('bluestacks_macro.core.executor.random.uniform', side_effect=[2, 3]) as sample:
+        with patch('macro_creator.core.executor.random.uniform', side_effect=[2, 3]) as sample:
             self.assertTrue(executor.execute_action(action))
             self.assertTrue(executor.execute_action(action))
         self.assertEqual(sample.call_count, 2)
@@ -36,7 +36,7 @@ class RandomWaitTests(unittest.TestCase):
                 }
                 gui.param_widgets['min_seconds'].get.return_value = str(minimum)
                 gui.param_widgets['max_seconds'].get.return_value = str(maximum)
-                with patch('bluestacks_macro.gui.main.messagebox.showwarning') as warning:
+                with patch('macro_creator.gui.main.messagebox.showwarning') as warning:
                     MacroCreatorGUI.add_action(gui)
                 warning.assert_called_once()
                 self.assertEqual(gui.current_macro.actions, [])

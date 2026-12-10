@@ -2,9 +2,9 @@ import threading
 import unittest
 from unittest.mock import Mock, patch
 
-from bluestacks_macro.core.executor import MacroExecutor
-from bluestacks_macro.core.macro import Macro, MacroAction
-from bluestacks_macro.gui.main import MacroCreatorGUI
+from macro_creator.core.executor import MacroExecutor
+from macro_creator.core.macro import Macro, MacroAction
+from macro_creator.gui.main import MacroCreatorGUI
 
 
 class ExecutionCancellationTests(unittest.TestCase):
@@ -46,7 +46,7 @@ class ExecutionCancellationTests(unittest.TestCase):
         detector.find_image.side_effect = lambda *args: (
             executor.stop_execution() or (10, 20, 0.99)
         )
-        with patch('bluestacks_macro.core.executor.ImageDetector', return_value=detector):
+        with patch('macro_creator.core.executor.ImageDetector', return_value=detector):
             result = executor.execute_action(
                 MacroAction('find_and_tap', image='buttons/play.png')
             )

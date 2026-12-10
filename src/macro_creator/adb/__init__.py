@@ -1,4 +1,4 @@
-"""ADB connection module for BlueStacks."""
+"""ADB connection module for Android devices and emulators."""
 
 from .connector import ADBConnector
 

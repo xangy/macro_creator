@@ -3,7 +3,7 @@ import cv2
 import numpy as np
 import pytest
 
-from bluestacks_macro.api import (
+from macro_creator.api import (
     Macro, MacroAction, MacroBuilder, MacroExecutor, MacroOptimizer,
     CoordinateHelper, ScreenAnalyzer, TemplateManager,
 )
@@ -114,7 +114,7 @@ def test_actions_and_failure_sequences(executor):
 def test_image_actions(executor, kind):
     detector = Mock()
     detector.find_image.return_value = (3, 4, .95)
-    with patch('bluestacks_macro.core.executor.ImageDetector', return_value=detector):
+    with patch('macro_creator.core.executor.ImageDetector', return_value=detector):
         assert executor.execute_action(MacroAction(kind, image='nested/a.png', strictness='loose'))
     if kind == 'find_and_tap':
         executor.adb.tap.assert_called_once_with(3, 4)

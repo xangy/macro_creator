@@ -1,5 +1,5 @@
 """
-GUI module for BlueStacks Macro Creator
+GUI module for Macro Creator
 Provides user interface components for macro creation and execution
 """
 

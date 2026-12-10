@@ -6,20 +6,20 @@ Run commands from the repository root so the GUI and executor use the intended `
 
 ```bash
 uv sync
-uv run python -c "import bluestacks_macro; print(bluestacks_macro.__file__)"
+uv run python -c "import macro_creator; print(macro_creator.__file__)"
 uv run python -c "import tkinter; print(tkinter.TkVersion)"
 adb version
 ```
 
 A missing `tkinter` module requires a Python installation with Tk support. It is not an ordinary pip dependency. A missing `adb` command requires Android Platform Tools on PATH.
 
-Use imports such as `from bluestacks_macro.api import MacroAction` or `from bluestacks_macro.core.macro import MacroAction`. Root-level compatibility modules have been removed. Do not prefix imports with `src.`. The package's top-level `__init__.py` is intentionally empty.
+Use imports such as `from macro_creator.api import MacroAction` or `from macro_creator.core.macro import MacroAction`. Root-level compatibility modules have been removed. Do not prefix imports with `src.`. The package's top-level `__init__.py` is intentionally empty.
 
-Launch with `uv run -m bluestacks_macro` or `uv run bluestacks-macro`. The GUI entry point has no argument parser; `--active` currently does not select a mode or device.
+Launch with `uv run -m macro_creator` or `uv run macro-creator`. The GUI entry point has no argument parser; `--active` currently does not select a mode or device.
 
 ## Connection and discovery
 
-Enable ADB in BlueStacks and check the actual instance address and port:
+Enable ADB in your Android emulator and check the actual instance address and port:
 
 ```bash
 adb connect 127.0.0.1:5555
@@ -99,8 +99,8 @@ Save this as `test_template.py` in the repository and run `uv run python test_te
 
 ```python
 import cv2
-from bluestacks_macro.adb.connector import ADBConnector
-from bluestacks_macro.detection.image_detector import ImageDetector
+from macro_creator.adb.connector import ADBConnector
+from macro_creator.detection.image_detector import ImageDetector
 
 adb = ADBConnector("127.0.0.1:5555")
 if not adb.connect():

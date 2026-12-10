@@ -7,7 +7,7 @@ import sys
 
 def main(app):
     app = Path(app).resolve()
-    executable = app / 'Contents/MacOS/BlueStacks Macro Creator'
+    executable = app / 'Contents/MacOS/Macro Creator'
     resources = app / 'Contents/Resources'
     for name in ('eng', 'osd'):
         if not (resources / 'tools/tessdata' / (name + '.traineddata')).is_file():
@@ -30,7 +30,7 @@ def main(app):
     for key in ('PYTHONPATH', 'PYTHONHOME', 'TESSDATA_PREFIX', 'DYLD_LIBRARY_PATH'):
         env.pop(key, None)
     test_data = Path(__file__).resolve().parents[1] / 'build/self-test-data'
-    env['BLUESTACKS_MACRO_SELF_TEST_DATA'] = str(test_data)
+    env['MACRO_CREATOR_SELF_TEST_DATA'] = str(test_data)
     log = test_data / 'logs/application.log'
     if log.exists():
         log.write_text('')

@@ -6,22 +6,22 @@ from unittest.mock import MagicMock, Mock, patch
 import numpy as np
 import pytest
 
-from bluestacks_macro.core.macro import Macro, MacroAction
-from bluestacks_macro.gui.main import MacroCreatorGUI, CollapsibleFrame
-from bluestacks_macro.gui.dialogs import CoordinatePicker, RegionPicker, SwipePicker
+from macro_creator.core.macro import Macro, MacroAction
+from macro_creator.gui.main import MacroCreatorGUI, CollapsibleFrame
+from macro_creator.gui.dialogs import CoordinatePicker, RegionPicker, SwipePicker
 
 
 @pytest.fixture
 def gui():
     with ExitStack() as stack:
         for name in ('Frame', 'Label', 'Button', 'Entry', 'Combobox', 'Scrollbar', 'Checkbutton', 'Notebook', 'Style'):
-            stack.enter_context(patch('bluestacks_macro.gui.main.ttk.' + name, side_effect=lambda *a, **k: MagicMock()))
+            stack.enter_context(patch('macro_creator.gui.main.ttk.' + name, side_effect=lambda *a, **k: MagicMock()))
         for name in ('Listbox', 'Text', 'Toplevel', 'Canvas', 'BooleanVar', 'PhotoImage'):
-            stack.enter_context(patch('bluestacks_macro.gui.main.tk.' + name, side_effect=lambda *a, **k: MagicMock()))
-        stack.enter_context(patch('bluestacks_macro.gui.main.CollapsibleFrame', side_effect=lambda *a, **k: MagicMock()))
-        stack.enter_context(patch('bluestacks_macro.gui.main.messagebox'))
-        stack.enter_context(patch('bluestacks_macro.gui.main.ADBConnector.list_devices', return_value=[]))
-        stack.enter_context(patch('bluestacks_macro.gui.main.scrolledtext.ScrolledText', side_effect=lambda *a, **k: MagicMock()))
+            stack.enter_context(patch('macro_creator.gui.main.tk.' + name, side_effect=lambda *a, **k: MagicMock()))
+        stack.enter_context(patch('macro_creator.gui.main.CollapsibleFrame', side_effect=lambda *a, **k: MagicMock()))
+        stack.enter_context(patch('macro_creator.gui.main.messagebox'))
+        stack.enter_context(patch('macro_creator.gui.main.ADBConnector.list_devices', return_value=[]))
+        stack.enter_context(patch('macro_creator.gui.main.scrolledtext.ScrolledText', side_effect=lambda *a, **k: MagicMock()))
         app = MacroCreatorGUI(MagicMock())
         app.notebook.select.return_value = str(app.tab_frame)
         app.adb = Mock(connected=True)
@@ -118,11 +118,11 @@ def test_macro_management_and_reordering(gui, tmp_path):
 
 
 def test_connection_screenshots_and_log(gui):
-    with patch('bluestacks_macro.gui.main.ADBConnector') as connector:
+    with patch('macro_creator.gui.main.ADBConnector') as connector:
         connector.return_value.connect.return_value = False
         gui.connect_device()
         connector.return_value.connect.return_value = True
-        with patch('bluestacks_macro.gui.main.MacroExecutor') as executor:
+        with patch('macro_creator.gui.main.MacroExecutor') as executor:
             executor.return_value.list_macros.return_value = []
             gui.connect_device()
             assert gui.executor is executor.return_value
@@ -133,7 +133,7 @@ def test_connection_screenshots_and_log(gui):
     gui.test_screenshot()
     gui.adb.connected = False
     gui.test_screenshot()
-    with patch('bluestacks_macro.gui.main.ADBConnector.list_devices', return_value=['device']):
+    with patch('macro_creator.gui.main.ADBConnector.list_devices', return_value=['device']):
         gui.device_combo.get.return_value = ''
         gui.refresh_devices()
         gui.device_combo.set.assert_called_with('device')
@@ -148,14 +148,14 @@ def test_connection_screenshots_and_log(gui):
 
 def test_capture_and_browse_nested_templates(gui, tmp_path):
     target = tmp_path / 'templates/buttons/play.png'
-    with patch('bluestacks_macro.gui.main.RegionPicker', side_effect=lambda root, image, cb: cb(1, 2, 3, 4)), patch('bluestacks_macro.gui.main.filedialog.asksaveasfilename', return_value=str(target)):
+    with patch('macro_creator.gui.main.RegionPicker', side_effect=lambda root, image, cb: cb(1, 2, 3, 4)), patch('macro_creator.gui.main.filedialog.asksaveasfilename', return_value=str(target)):
         gui.capture_template()
     assert target.is_file()
     fields(gui, {'image': ''})
-    with patch('bluestacks_macro.gui.main.filedialog.askopenfilename', return_value=str(target)):
+    with patch('macro_creator.gui.main.filedialog.askopenfilename', return_value=str(target)):
         gui.browse_image('image')
     gui.param_widgets['image'].insert.assert_called_with(0, 'buttons/play.png')
-    with patch('bluestacks_macro.gui.main.filedialog.askopenfilename', return_value=str(tmp_path / 'outside.png')):
+    with patch('macro_creator.gui.main.filedialog.askopenfilename', return_value=str(tmp_path / 'outside.png')):
         gui.browse_image('image')
     gui.template_listbox.curselection.return_value = (0,)
     gui.template_listbox.get.return_value = 'buttons/play'
@@ -171,7 +171,7 @@ def test_capture_and_browse_nested_templates(gui, tmp_path):
 
 @pytest.mark.parametrize('filename', ['', 'outside.png', 'templates/a.jpg'])
 def test_capture_invalid_or_cancelled(gui, filename):
-    with patch('bluestacks_macro.gui.main.RegionPicker', side_effect=lambda root, image, cb: cb(0, 0, 3, 4)), patch('bluestacks_macro.gui.main.filedialog.asksaveasfilename', return_value=filename):
+    with patch('macro_creator.gui.main.RegionPicker', side_effect=lambda root, image, cb: cb(0, 0, 3, 4)), patch('macro_creator.gui.main.filedialog.asksaveasfilename', return_value=filename):
         gui.capture_template()
     assert gui.template_mgr.list_templates() == []
 
@@ -180,7 +180,7 @@ def test_coordinate_picking_and_missing_screenshots(gui):
     for names, picker, coords in [(['x', 'y'], 'CoordinatePicker', (3, 4)),
                                   (['region_x', 'region_y', 'region_w', 'region_h'], 'RegionPicker', (1, 2, 3, 4))]:
         fields(gui, dict.fromkeys(names, ''))
-        with patch('bluestacks_macro.gui.main.' + picker, side_effect=lambda root, image, cb: cb(*coords)):
+        with patch('macro_creator.gui.main.' + picker, side_effect=lambda root, image, cb: cb(*coords)):
             gui.capture_coordinates()
         for name, value in zip(names, coords):
             gui.param_widgets[name].insert.assert_called_with(0, str(value))
@@ -203,7 +203,7 @@ def test_execution_controls_and_worker(gui, loop):
     start()
     gui.adb.connected = True
     gui.executor = Mock()
-    with patch('bluestacks_macro.gui.main.threading.Thread') as thread:
+    with patch('macro_creator.gui.main.threading.Thread') as thread:
         start()
         thread.return_value.start.assert_called_once()
         start()  # already active
@@ -258,7 +258,7 @@ def test_collapsible_frame(gui):
 
 
 def test_gui_entry_point():
-    from bluestacks_macro import __main__
+    from macro_creator import __main__
     with patch.object(__main__.tk, 'Tk') as root, patch.object(__main__, 'MacroCreatorGUI') as gui:
         __main__.main()
         gui.assert_called_once_with(root.return_value)
@@ -277,11 +277,11 @@ def test_collapsible_frame_constructor(gui):
 def test_module_and_compatibility_entrypoints(monkeypatch):
     import runpy
     from pathlib import Path
-    monkeypatch.delitem(__import__('sys').modules, 'bluestacks_macro.__main__', raising=False)
-    with patch('tkinter.Tk'), patch('bluestacks_macro.gui.MacroCreatorGUI') as gui:
-        runpy.run_module('bluestacks_macro.__main__', run_name='__main__')
+    monkeypatch.delitem(__import__('sys').modules, 'macro_creator.__main__', raising=False)
+    with patch('tkinter.Tk'), patch('macro_creator.gui.MacroCreatorGUI') as gui:
+        runpy.run_module('macro_creator.__main__', run_name='__main__')
         gui.assert_called_once()
-    with patch('bluestacks_macro.exporter.main', return_value=0) as export:
+    with patch('macro_creator.exporter.main', return_value=0) as export:
         with pytest.raises(SystemExit) as error:
             runpy.run_path(str(Path(__file__).resolve().parents[1] / 'export_macro.py'), run_name='__main__')
         assert error.value.code == 0
@@ -291,7 +291,7 @@ def test_module_and_compatibility_entrypoints(monkeypatch):
 @pytest.mark.parametrize('kind', ['find_and_tap', 'wait_for_image'])
 def test_image_action_detection_controls(gui, kind):
     gui.action_type.get.return_value = kind
-    with patch('bluestacks_macro.gui.main.ttk.Combobox') as combo:
+    with patch('macro_creator.gui.main.ttk.Combobox') as combo:
         gui.on_action_type_change(None)
     combo.assert_called_once_with(gui.param_frame, width=30, state='readonly',
                                   values=('strict', 'normal', 'loose'))
@@ -327,7 +327,7 @@ def test_invalid_image_threshold_does_not_add_action(gui, kind, threshold):
     gui.new_macro()
     gui.action_type.get.return_value = kind
     fields(gui, dict(image='play.png', strictness='strict', threshold=threshold))
-    with patch('bluestacks_macro.gui.main.messagebox.showwarning') as warning:
+    with patch('macro_creator.gui.main.messagebox.showwarning') as warning:
         gui.add_action()
     assert not gui.current_macro.actions
     warning.assert_called_once_with('Invalid Value', 'Threshold must be a number between 0 and 1')
@@ -355,7 +355,7 @@ def test_swipe_picker_preserves_point_order_and_scale(gui, shape):
 
 def test_capture_swipe_coordinates(gui):
     fields(gui, dict(x1='', y1='', x2='', y2='', duration=300))
-    with patch('bluestacks_macro.gui.main.SwipePicker',
+    with patch('macro_creator.gui.main.SwipePicker',
                side_effect=lambda root, image, cb: cb(80, 60, 10, 20)) as picker:
         gui.capture_coordinates()
     picker.assert_called_once()
@@ -365,7 +365,7 @@ def test_capture_swipe_coordinates(gui):
     gui.param_widgets['duration'].insert.assert_not_called()
     # Closing a picker before the second click must leave the fields untouched.
     fields(gui, dict(x1=1, y1=2, x2=3, y2=4))
-    with patch('bluestacks_macro.gui.main.SwipePicker'):
+    with patch('macro_creator.gui.main.SwipePicker'):
         gui.capture_coordinates()
     for widget in gui.param_widgets.values():
         widget.delete.assert_not_called()
@@ -399,14 +399,14 @@ def test_swipe_cancel_does_not_apply_selection(gui):
 @pytest.mark.parametrize('setup', ['setup_macro_frame', 'setup_template_frame',
                                     'setup_actions_frame', 'setup_editor_frame'])
 def test_column_sections_use_natural_height_and_consistent_spacing(gui, setup):
-    with patch('bluestacks_macro.gui.main.CollapsibleFrame') as frame:
+    with patch('macro_creator.gui.main.CollapsibleFrame') as frame:
         getattr(gui, setup)(Mock())
     frame.return_value.pack.assert_called_once_with(fill='x')
     frame.return_value.grid.assert_not_called()
 
 
 def test_layout_leaves_extra_height_below_sections(gui):
-    with patch('bluestacks_macro.gui.main.ttk.Frame') as frame:
+    with patch('macro_creator.gui.main.ttk.Frame') as frame:
         gui.setup_ui()
     main = frame.return_value
     main.rowconfigure.assert_called_once_with(5, weight=1)
@@ -477,8 +477,8 @@ def test_device_tabs_keep_independent_editors_and_connections(gui):
     assert other.current_macro.actions == []
     for app, device in [(gui, 'device-one'), (other, 'device-two')]:
         app.device_combo.get.return_value = device
-        with patch('bluestacks_macro.gui.main.ADBConnector') as adb, patch(
-            'bluestacks_macro.gui.main.MacroExecutor'
+        with patch('macro_creator.gui.main.ADBConnector') as adb, patch(
+            'macro_creator.gui.main.MacroExecutor'
         ) as executor:
             adb.return_value.connect.return_value = True
             executor.return_value.list_macros.return_value = []
@@ -536,14 +536,14 @@ def test_inactive_tabs_ignore_wheel_events(gui):
 
 def test_running_tab_cannot_replace_connection(gui):
     gui.is_executing = True
-    with patch('bluestacks_macro.gui.main.ADBConnector') as connector:
+    with patch('macro_creator.gui.main.ADBConnector') as connector:
         gui.connect_device()
     connector.assert_not_called()
 
 
 def test_execution_output_routes_unrelated_writes_to_original_stream():
     from io import StringIO
-    from bluestacks_macro.gui.main import capture_execution_output
+    from macro_creator.gui.main import capture_execution_output
     import sys
     original = StringIO()
     with patch.object(sys, 'stdout', original):
@@ -628,7 +628,7 @@ def test_pending_log_is_ignored_after_close(gui):
 def test_new_tab_filters_connected_devices_and_close_releases_device(gui):
     gui.adb = Mock(connected=True, device_id='device-one')
     gui.device_candidates = ['device-one', 'device-two']
-    with patch('bluestacks_macro.gui.main.ADBConnector.list_devices') as discover:
+    with patch('macro_creator.gui.main.ADBConnector.list_devices') as discover:
         other = gui.add_device_tab()
     discover.assert_not_called()
     assert other.device_combo.__setitem__.call_args.args == ('values', ['device-two'])
@@ -650,7 +650,7 @@ def test_stale_selection_cannot_connect_to_another_tabs_device(gui):
     gui.adb = Mock(connected=True, device_id='device-one')
     other = gui.add_device_tab()
     other.device_combo.get.return_value = 'device-one'
-    with patch('bluestacks_macro.gui.main.ADBConnector') as connector:
+    with patch('macro_creator.gui.main.ADBConnector') as connector:
         other.connect_device()
     connector.assert_not_called()
     assert other.executor is None
@@ -658,7 +658,7 @@ def test_stale_selection_cannot_connect_to_another_tabs_device(gui):
 
 def test_connect_without_available_device_is_rejected(gui):
     gui.device_combo.get.return_value = ''
-    with patch('bluestacks_macro.gui.main.ADBConnector') as connector:
+    with patch('macro_creator.gui.main.ADBConnector') as connector:
         gui.connect_device()
     connector.assert_not_called()
 
@@ -666,7 +666,7 @@ def test_connect_without_available_device_is_rejected(gui):
 def test_reconnecting_same_device_keeps_existing_connection(gui):
     gui.adb = Mock(connected=True, device_id='device-one')
     gui.device_combo.get.return_value = 'device-one'
-    with patch('bluestacks_macro.gui.main.ADBConnector') as connector:
+    with patch('macro_creator.gui.main.ADBConnector') as connector:
         gui.connect_device()
     connector.assert_not_called()
     gui.adb.disconnect.assert_not_called()
@@ -674,7 +674,7 @@ def test_reconnecting_same_device_keeps_existing_connection(gui):
 
 def test_close_last_connected_tab_disconnects_without_rediscovery(gui):
     gui.adb = Mock(connected=True, device_id='device-one')
-    with patch('bluestacks_macro.gui.main.ADBConnector.list_devices') as discover:
+    with patch('macro_creator.gui.main.ADBConnector.list_devices') as discover:
         gui.close_tab()
     gui.adb.disconnect.assert_called_once()
     discover.assert_not_called()
@@ -686,8 +686,8 @@ def test_successful_connection_updates_other_tabs_choices(gui):
     gui.device_candidates = ['device-one', 'device-two']
     other = gui.add_device_tab()
     gui.device_combo.get.return_value = 'device-one'
-    with patch('bluestacks_macro.gui.main.ADBConnector') as connector, patch(
-        'bluestacks_macro.gui.main.MacroExecutor'
+    with patch('macro_creator.gui.main.ADBConnector') as connector, patch(
+        'macro_creator.gui.main.MacroExecutor'
     ) as executor:
         connector.return_value.connected = True
         connector.return_value.device_id = 'device-one'
@@ -701,8 +701,8 @@ def test_successful_connection_updates_other_tabs_choices(gui):
 def test_connection_button_reflects_success_and_failure(gui):
     gui.adb.connected = False
     gui.device_combo.get.return_value = 'device-one'
-    with patch('bluestacks_macro.gui.main.ADBConnector') as connector, patch(
-        'bluestacks_macro.gui.main.MacroExecutor'
+    with patch('macro_creator.gui.main.ADBConnector') as connector, patch(
+        'macro_creator.gui.main.MacroExecutor'
     ) as executor:
         executor.return_value.list_macros.return_value = []
         connector.return_value.connect.return_value = True
@@ -748,23 +748,23 @@ def test_failed_disconnection_preserves_button_and_executor(gui):
 
 
 def test_import_data_refreshes_tabs_and_reports_conflicts(gui):
-    with patch('bluestacks_macro.gui.main.filedialog.askdirectory', return_value='selected'), patch(
-        'bluestacks_macro.gui.main.import_existing_data', return_value=(3, 1)
-    ) as importer, patch('bluestacks_macro.gui.main.messagebox.showinfo') as message:
+    with patch('macro_creator.gui.main.filedialog.askdirectory', return_value='selected'), patch(
+        'macro_creator.gui.main.import_existing_data', return_value=(3, 1)
+    ) as importer, patch('macro_creator.gui.main.messagebox.showinfo') as message:
         gui.import_data()
     importer.assert_called_once_with('selected')
     assert 'Imported 3 files' in message.call_args.args[1]
-    with patch('bluestacks_macro.gui.main.filedialog.askdirectory', return_value=''):
+    with patch('macro_creator.gui.main.filedialog.askdirectory', return_value=''):
         gui.import_data()
-    with patch('bluestacks_macro.gui.main.filedialog.askdirectory', return_value='selected'), patch(
-        'bluestacks_macro.gui.main.import_existing_data', side_effect=OSError('unreadable')
-    ), patch('bluestacks_macro.gui.main.messagebox.showerror') as error:
+    with patch('macro_creator.gui.main.filedialog.askdirectory', return_value='selected'), patch(
+        'macro_creator.gui.main.import_existing_data', side_effect=OSError('unreadable')
+    ), patch('macro_creator.gui.main.messagebox.showerror') as error:
         gui.import_data()
     error.assert_called_once_with('Import Failed', 'unreadable')
 
 
 def test_open_data_folder_uses_finder(gui):
-    with patch('bluestacks_macro.gui.main.subprocess.Popen') as open_folder:
+    with patch('macro_creator.gui.main.subprocess.Popen') as open_folder:
         gui.open_data_folder()
     assert open_folder.call_args.args[0] == ['open', str(__import__('pathlib').Path.cwd())]
 

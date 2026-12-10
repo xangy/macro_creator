@@ -14,24 +14,24 @@ import io
 
 
 class ADBConnector:
-    """Handles ADB connection and communication with BlueStacks"""
+    """Handles ADB connection and communication with Android devices and emulators"""
     
     def __init__(self, device_id: str = "127.0.0.1:5555"):
         """
         Initialize ADB connector
         Args:
-            device_id: BlueStacks ADB device identifier (default port 5555)
+            device_id: ADB device or emulator identifier (default port 5555)
         """
         self.device_id = device_id
         self.connected = False
         
     def connect(self) -> bool:
-        """Connect to BlueStacks via ADB"""
+        """Connect to the Android device or emulator via ADB"""
         try:
             # Ensure ADB is running without interrupting other device sessions
             subprocess.run([tool_path("adb"), "start-server"], check=True, capture_output=True)
             
-            # Connect to BlueStacks
+            # Connect to the Android device or emulator
             result = subprocess.run(
                 [tool_path("adb"), "connect", self.device_id],
                 capture_output=True,
@@ -41,7 +41,7 @@ class ADBConnector:
             
             if "connected" in result.stdout.lower() or "already connected" in result.stdout.lower():
                 self.connected = True
-                print(f"✓ Connected to BlueStacks at {self.device_id}")
+                print(f"✓ Connected to the Android device or emulator at {self.device_id}")
                 return True
             else:
                 print(f"✗ Failed to connect: {result.stdout}")
@@ -62,8 +62,8 @@ class ADBConnector:
         By default this helper does two things:
 
         1.  Optionally scan a range of localhost ports and ``adb connect`` to each
-            one.  BlueStacks creates an ADB listener on ``127.0.0.1:<port>`` for
-            every running instance; those endpoints are *not* populated into
+            one.  Emulators can expose an ADB listener on ``127.0.0.1:<port>`` for
+            each running instance; those endpoints may not be populated into
             ``adb devices`` until you actually connect to them.  On a multi-
             instance setup the user previously had to run ``adb connect``
             manually against every port, which is what the bug report above
@@ -82,7 +82,7 @@ class ADBConnector:
             # Keep the shared ADB server running without interrupting other devices
             subprocess.run([tool_path("adb"), "start-server"], check=True, capture_output=True)
 
-            # optionally probe local BlueStacks ports before asking for device list
+            # optionally probe local Android emulator ports before asking for device list
             connected_ports: List[int] = []
             if scan_ports:
                 open_ports: List[int] = []
@@ -148,18 +148,18 @@ class ADBConnector:
             return []
     
     def disconnect(self):
-        """Disconnect from BlueStacks"""
+        """Disconnect from the Android device or emulator"""
         try:
             subprocess.run([tool_path("adb"), "disconnect", self.device_id], capture_output=True)
             self.connected = False
-            print("✓ Disconnected from BlueStacks")
+            print("✓ Disconnected from the Android device or emulator")
         except Exception as e:
             print(f"✗ Disconnect error: {e}")
     
     def execute_command(self, command: List[str]) -> str:
         """Execute an ADB command and return output"""
         if not self.connected:
-            raise ConnectionError("Not connected to BlueStacks. Call connect() first.")
+            raise ConnectionError("Not connected to the Android device or emulator. Call connect() first.")
         
         try:
             cmd = [tool_path("adb"), "-s", self.device_id] + command

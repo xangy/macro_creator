@@ -24,14 +24,14 @@ def export_macro(source: Path, output: Path, templates_dir: Path) -> Path:
         raise ValueError("Output must differ from the input JSON file.")
     payload = repr(json.dumps(data, ensure_ascii=True))
     script = f"#!{sys.executable}\n" + dedent(f'''\
-        """Exported macro. Requires bluestacks_macro and ADB."""
+        """Exported macro. Requires macro_creator and ADB."""
         import argparse
         import json
         from pathlib import Path
 
-        from bluestacks_macro.adb.connector import ADBConnector
-        from bluestacks_macro.core.executor import MacroExecutor
-        from bluestacks_macro.core.macro import Macro
+        from macro_creator.adb.connector import ADBConnector
+        from macro_creator.core.executor import MacroExecutor
+        from macro_creator.core.macro import Macro
 
         MACRO_DATA = json.loads({payload})
 

@@ -8,7 +8,7 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import Mock, patch
 
-from bluestacks_macro.exporter import export_macro, main
+from macro_creator.exporter import export_macro, main
 
 
 class ExporterTests(unittest.TestCase):
@@ -36,8 +36,8 @@ class ExporterTests(unittest.TestCase):
             namespace = runpy.run_path(str(output))
             self.assertEqual(namespace['MACRO_DATA'], data)
             executor = Mock()
-            with patch('bluestacks_macro.adb.connector.ADBConnector') as adb_cls, patch(
-                'bluestacks_macro.core.executor.MacroExecutor', return_value=executor
+            with patch('macro_creator.adb.connector.ADBConnector') as adb_cls, patch(
+                'macro_creator.core.executor.MacroExecutor', return_value=executor
             ):
                 namespace = runpy.run_path(str(output))
                 adb_cls.return_value.connect.return_value = True

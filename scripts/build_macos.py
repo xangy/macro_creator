@@ -7,8 +7,8 @@ import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
-APP = ROOT / 'dist/BlueStacks Macro Creator.app'
-ARCHIVE = ROOT / 'dist/BlueStacks-Macro-Creator-macOS-arm64.zip'
+APP = ROOT / 'dist/Macro Creator.app'
+ARCHIVE = ROOT / 'dist/Macro-Creator-macOS-arm64.zip'
 
 
 def run(*args):

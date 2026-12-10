@@ -2,13 +2,13 @@
 
 The release targets Apple Silicon Macs running macOS 15.8.2 or newer. It includes
 Python 3.12, Tkinter, Python packages, ADB, Tesseract, and English/orientation OCR
-data. BlueStacks must be installed separately and ADB access enabled in its
-settings. Normal use requires neither Python, Homebrew, nor a terminal.
+data. An Android emulator must be installed separately and ADB access enabled in
+its settings. Normal use requires neither Python, Homebrew, nor a terminal.
 
 ## Install and use
 
-1. Download `BlueStacks-Macro-Creator-macOS-arm64.zip` from GitHub Releases.
-2. Extract it and drag **BlueStacks Macro Creator.app** into Applications.
+1. Download `Macro-Creator-macOS-arm64.zip` from GitHub Releases.
+2. Extract it and drag **Macro Creator.app** into Applications.
 3. Open the app from Finder or Launchpad. The app is ad-hoc signed, not Apple
    notarized. If macOS blocks it, use **System Settings → Privacy & Security →
    Open Anyway**, then confirm opening the app. Do not disable Gatekeeper.
@@ -17,7 +17,7 @@ settings. Normal use requires neither Python, Homebrew, nor a terminal.
    files are skipped. The app reports copied and skipped counts.
 
 App data lives in
-`~/Library/Application Support/BlueStacks Macro Creator/`.
+`~/Library/Application Support/Macro Creator/`.
 **Open Data Folder** opens this location in Finder. Updates replace only the app;
 macros and templates remain. Screenshots are in `screenshots/`; startup and
 external-tool output is in `logs/application.log`. Device-tab consoles retain
@@ -53,7 +53,7 @@ notices for native tools and Python distributions are retained in the bundle.
 The build checks architecture and native library references, verifies ad-hoc
 code signatures, and runs the bundled executable with a minimal PATH from `/`.
 Its `--self-test` executes bundled ADB and Tesseract, recognizes a generated OCR
-image, and starts Tkinter without contacting a BlueStacks device. A failed
+image, and starts Tkinter without contacting an Android device or emulator. A failed
 self-test exits nonzero and writes details to the application log.
 
 Before sharing a release, also launch it from Finder and verify connection,

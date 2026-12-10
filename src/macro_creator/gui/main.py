@@ -1,5 +1,5 @@
 """
-Main GUI Application for BlueStacks Macro Creator
+Main GUI Application for Macro Creator
 Provides a user-friendly interface for creating, editing, and executing macros
 """
 
@@ -102,7 +102,7 @@ class MacroCreatorGUI:
         self.closed = False
         self.wheel_bindings = []
         if tab_host is None:
-            self.root.title("BlueStacks Macro Creator")
+            self.root.title("Macro Creator")
             self.root.geometry("850x900")
             self.root.columnconfigure(0, weight=1)
             self.root.rowconfigure(1, weight=1)
@@ -604,7 +604,7 @@ class MacroCreatorGUI:
             session.update_device_choices()
 
     def connect_device(self):
-        """Connect to BlueStacks"""
+        """Connect to the Android device or emulator"""
         if self.is_executing:
             messagebox.showwarning("Macro Running", "Stop this tab's macro before changing its connection")
             return
@@ -624,7 +624,7 @@ class MacroCreatorGUI:
         self.executor = None
         self.adb = ADBConnector(device)
         
-        self.log("Connecting to BlueStacks...")
+        self.log("Connecting to the Android device or emulator...")
         if self.adb.connect():
             self.executor = MacroExecutor(self.adb)
             self.connect_btn.config(text="Disconnect")
@@ -638,9 +638,9 @@ class MacroCreatorGUI:
             self.status_label.config(text="Connection Failed", foreground="red")
             self.log("✗ Connection failed")
             messagebox.showerror("Connection Error", 
-                               "Failed to connect to BlueStacks.\n\n"
+                               "Failed to connect to the Android device or emulator.\n\n"
                                "Make sure:\n"
-                               "1. BlueStacks is running\n"
+                               "1. The Android device or emulator is running\n"
                                "2. ADB is enabled in Settings > Advanced")
         for session in self.tab_host.sessions:
             session.update_device_choices()
@@ -648,7 +648,7 @@ class MacroCreatorGUI:
     def refresh_devices(self):
         """Refresh the list of available devices.
 
-        This method now triggers a quick scan of the default BlueStacks ports so
+        This method now triggers a quick scan of the configured localhost ADB port range so
         that devices appear in the combobox without needing a manual ``adb
         connect``.  The underlying helper still returns the normal device list
         once scanning is complete.
@@ -677,7 +677,7 @@ class MacroCreatorGUI:
     def test_screenshot(self):
         """Test screenshot capture"""
         if not self.adb.connected:
-            messagebox.showwarning("Not Connected", "Please connect to BlueStacks first")
+            messagebox.showwarning("Not Connected", "Please connect to the Android device or emulator first")
             return
         
         self.log("Capturing screenshot...")
@@ -707,7 +707,7 @@ class MacroCreatorGUI:
             return
         
         if not self.executor:
-            messagebox.showwarning("Not Connected", "Please connect to BlueStacks first")
+            messagebox.showwarning("Not Connected", "Please connect to the Android device or emulator first")
             return
         
         # Update macro info
@@ -732,7 +732,7 @@ class MacroCreatorGUI:
             return
         
         if not self.executor:
-            messagebox.showwarning("Not Connected", "Please connect to BlueStacks first")
+            messagebox.showwarning("Not Connected", "Please connect to the Android device or emulator first")
             return
         
         macro_name = self.macro_listbox.get(selection[0])
@@ -778,7 +778,7 @@ class MacroCreatorGUI:
     def capture_template(self):
         """Capture a new template image from the screen"""
         if not self.adb.connected:
-            messagebox.showwarning("Not Connected", "Please connect to BlueStacks first")
+            messagebox.showwarning("Not Connected", "Please connect to the Android device or emulator first")
             return
 
         self.log("Capturing screenshot for template selection...")
@@ -970,7 +970,7 @@ class MacroCreatorGUI:
     def capture_coordinates(self):
         """Capture mouse coordinates or region from screenshot"""
         if not self.adb.connected:
-            messagebox.showwarning("Not Connected", "Please connect to BlueStacks first")
+            messagebox.showwarning("Not Connected", "Please connect to the Android device or emulator first")
             return
         
         self.log("Capturing screenshot for coordinate selection...")
@@ -1029,7 +1029,7 @@ class MacroCreatorGUI:
             return
         
         if not self.adb.connected:
-            messagebox.showwarning("Not Connected", "Please connect to BlueStacks first")
+            messagebox.showwarning("Not Connected", "Please connect to the Android device or emulator first")
             return
         
         self.execution_stop_event = threading.Event()
@@ -1048,7 +1048,7 @@ class MacroCreatorGUI:
             return
         
         if not self.adb.connected:
-            messagebox.showwarning("Not Connected", "Please connect to BlueStacks first")
+            messagebox.showwarning("Not Connected", "Please connect to the Android device or emulator first")
             return
         
         self.execution_stop_event = threading.Event()

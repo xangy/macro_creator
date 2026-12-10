@@ -6,9 +6,9 @@ import numpy as np
 from PIL import Image
 import pytest
 
-from bluestacks_macro.adb.connector import ADBConnector
-from bluestacks_macro.detection.image_detector import ImageDetector
-from bluestacks_macro.detection.text_reader import TextReader
+from macro_creator.adb.connector import ADBConnector
+from macro_creator.detection.image_detector import ImageDetector
+from macro_creator.detection.text_reader import TextReader
 
 
 @pytest.mark.parametrize('message,expected', [('connected to device', True), ('already connected', True), ('failed', False)])

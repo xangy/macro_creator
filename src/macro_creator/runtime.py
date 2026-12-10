@@ -5,7 +5,7 @@ import shutil
 import sys
 from pathlib import Path
 
-APP_NAME = "BlueStacks Macro Creator"
+APP_NAME = "Macro Creator"
 
 
 def packaged():
@@ -14,8 +14,8 @@ def packaged():
 
 def data_directory():
     if packaged():
-        if "--self-test" in sys.argv and os.environ.get("BLUESTACKS_MACRO_SELF_TEST_DATA"):
-            return Path(os.environ["BLUESTACKS_MACRO_SELF_TEST_DATA"])
+        if "--self-test" in sys.argv and os.environ.get("MACRO_CREATOR_SELF_TEST_DATA"):
+            return Path(os.environ["MACRO_CREATOR_SELF_TEST_DATA"])
         return Path.home() / "Library" / "Application Support" / APP_NAME
     return Path.cwd()
 

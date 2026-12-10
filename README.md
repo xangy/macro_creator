@@ -1,6 +1,6 @@
-# BlueStacks Macro Executor
+# Macro Creator
 
-Create, save, and run action sequences against a BlueStacks instance through ADB. The Tkinter GUI supports coordinate picking, template capture, image matching, OCR checks, and execution once or in a loop.
+Create, save, and run action sequences against an Android device or emulator through ADB. The Tkinter GUI supports coordinate picking, template capture, image matching, OCR checks, and execution once or in a loop.
 
 ## Setup
 
@@ -12,15 +12,15 @@ adb version
 uv run python -c "import tkinter; print(tkinter.TkVersion)"
 ```
 
-Enable ADB in your BlueStacks settings and find the instance's actual address and port. Connect and check the device before launching:
+Enable ADB in your Android emulator settings and find the instance's actual address and port. Connect and check the device before launching:
 
 ```bash
 adb connect 127.0.0.1:5555
 adb devices
-uv run -m bluestacks_macro
+uv run -m macro_creator
 ```
 
-`uv run bluestacks-macro` launches the same GUI. The entry point currently does not parse command-line options: appending `--active` has no special effect.
+`uv run macro-creator` launches the same GUI. The entry point currently does not parse command-line options: appending `--active` has no special effect.
 
 For a first macro, follow [QUICKSTART.md](QUICKSTART.md). For diagnosis, see [DEBUGGING.md](DEBUGGING.md). [PROJECT_SUMMARY.md](PROJECT_SUMMARY.md) describes the code structure.
 
@@ -112,7 +112,7 @@ The exporter accepts a JSON path or a saved name, such as `play`. `uv sync` inst
 uv run python export_macro.py play play.py
 ```
 
-Exported scripts embed the JSON and run without the GUI. They retain the exporting Python interpreter in their shebang and depend on the installed `bluestacks_macro` package, its dependencies, ADB, and the image assets. They are not self-contained application bundles. Moving or deleting the virtual environment can break the executable script.
+Exported scripts embed the JSON and run without the GUI. They retain the exporting Python interpreter in their shebang and depend on the installed `macro_creator` package, its dependencies, ADB, and the image assets. They are not self-contained application bundles. Moving or deleting the virtual environment can break the executable script.
 
 The exporter records the absolute template directory at export time, preserving paths such as `buttons/play.png` within it. Override the directory during export or execution if needed:
 
@@ -125,10 +125,10 @@ Export validates the basic JSON structure and generated Python syntax; it does n
 
 ## Python API
 
-`src/bluestacks_macro/__init__.py` is empty. Import the public classes from `bluestacks_macro.api`, or their specific submodules. Run your script with `uv run python your_script.py` after saving it in the repository.
+`src/macro_creator/__init__.py` is empty. Import the public classes from `macro_creator.api`, or their specific submodules. Run your script with `uv run python your_script.py` after saving it in the repository.
 
 ```python
-from bluestacks_macro.api import ADBConnector, MacroExecutor, MacroBuilder
+from macro_creator.api import ADBConnector, MacroExecutor, MacroBuilder
 
 adb = ADBConnector("127.0.0.1:5555")
 if not adb.connect():
@@ -163,7 +163,7 @@ The suite covers ADB discovery and commands, macro data and persistence, every a
 
 Pytest measures line and branch coverage across the package, requires at least 95% combined coverage, and writes a browsable report to `htmlcov/index.html`. Reports are ignored by Git. Use `uv sync` to install the development dependencies before running the suite. Local macros are optional; export tests always include a generated fixture.
 
-These tests do not verify live BlueStacks interaction, OCR recognition accuracy, or visual GUI rendering. The image-timeout and ADB failure behaviors documented above are characterized without changing them.
+These tests do not verify live Android emulator interaction, OCR recognition accuracy, or visual GUI rendering. The image-timeout and ADB failure behaviors documented above are characterized without changing them.
 
 Use **+ New Device Tab** to open another independent connection and macro editor. Select a different device in each tab, connect, and load or create its macro. Tabs can execute concurrently; each Stop button affects only its own tab. Saved macros and image templates are shared across tabs.
 
@@ -174,3 +174,14 @@ Click the × icon on a device tab (or middle-click the tab) to close it. Closing
 An Apple Silicon `.app` can be built and shared through GitHub Releases. It
 bundles Python, ADB, and Tesseract and stores personal data separately from the
 app, so daily use needs no terminal. See [installation and build instructions](packaging/README.md).
+
+## Renamed installations
+
+The Python package is now `macro_creator` and the application command is
+`macro-creator`. Update existing imports and regenerate previously exported scripts
+with the renamed package installed. Old imports and commands are not supported.
+
+The packaged app stores data in `~/Library/Application Support/Macro Creator/`.
+Existing data is not migrated automatically. Use **Import Existing Data** to select
+the previous application data folder containing `macros/` and `templates/`; existing
+destination files are skipped and the source files remain untouched.

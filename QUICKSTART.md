@@ -9,15 +9,15 @@ uv sync
 adb version
 ```
 
-Start BlueStacks, enable ADB in its settings, and note the actual instance port. Replace `5555` below if necessary:
+Start your Android emulator, enable ADB in its settings, and note the actual instance port. Replace `5555` below if necessary:
 
 ```bash
 adb connect 127.0.0.1:5555
 adb devices
-uv run -m bluestacks_macro
+uv run -m macro_creator
 ```
 
-`uv run bluestacks-macro` is equivalent. The entry point does not parse options; `--active` currently has no special effect.
+`uv run macro-creator` is equivalent. The entry point does not parse options; `--active` currently has no special effect.
 
 ## Create a macro
 

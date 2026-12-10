@@ -1,6 +1,6 @@
 # Project Summary
 
-BlueStacks Macro Executor is a Python package for building and running ADB action sequences. It provides a Tkinter editor and an exporter for running saved macros without the GUI.
+Macro Creator is a Python package for building and running ADB action sequences. It provides a Tkinter editor and an exporter for running saved macros without the GUI.
 
 ## Repository structure
 
@@ -10,7 +10,7 @@ BlueStacks Macro Executor is a Python package for building and running ADB actio
 ├── .python-version            # Python 3.11 selection for uv
 ├── requirements.txt           # Runtime dependency list
 ├── export_macro.py            # Compatibility wrapper for the exporter
-├── src/bluestacks_macro/
+├── src/macro_creator/
 │   ├── __init__.py            # Empty package marker
 │   ├── api.py                 # Public class exports and package metadata
 │   ├── __main__.py            # GUI entry point
@@ -54,20 +54,20 @@ From the repository root:
 
 ```bash
 uv sync
-uv run -m bluestacks_macro
+uv run -m macro_creator
 uv run export-macro macros/first_macro.json first_macro.py
 ./first_macro.py 127.0.0.1:5555
 uv run python -m pytest
 ```
 
-`uv sync` installs the `bluestacks-macro` and `export-macro` commands in `.venv/bin/`. The GUI entry point currently ignores command-line arguments, including `--active`.
+`uv sync` installs the `macro-creator` and `export-macro` commands in `.venv/bin/`. The GUI entry point currently ignores command-line arguments, including `--active`.
 
 Runtime Python dependencies are OpenCV, NumPy, Pillow, and pytesseract. Tkinter must be available in the interpreter; ADB and the optional Tesseract OCR engine are external executables. The project selects Python 3.11 while package metadata declares Python >=3.8. No cross-platform or timing guarantees are established by the current tests.
 
-Public Python imports come from `bluestacks_macro.api` or specific submodules, not from the empty package initializer. For example:
+Public Python imports come from `macro_creator.api` or specific submodules, not from the empty package initializer. For example:
 
 ```python
-from bluestacks_macro.api import MacroBuilder
+from macro_creator.api import MacroBuilder
 
 macro = (
     MacroBuilder().create("two_taps")

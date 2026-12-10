@@ -1,7 +1,7 @@
-"""BlueStacks Macro Executor - A Python application for creating and executing macros for BlueStacks."""
+"""Macro Creator - A Python application for creating and executing macros for Android devices and emulators."""
 
 __version__ = "1.0.0"
-__author__ = "BlueStacks Macro Team"
+__author__ = "Macro Creator Team"
 
 from .adb import ADBConnector
 from .detection import ImageDetector, TextReader

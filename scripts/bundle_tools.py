@@ -20,7 +20,7 @@ CACHE = ROOT / 'build/downloads'
 
 
 def download(url):
-    headers = {'User-Agent': 'BlueStacks-Macro-Creator-build'}
+    headers = {'User-Agent': 'Macro-Creator-build'}
     if url.startswith('https://ghcr.io/'):
         repository = url.split('/v2/')[1].split('/blobs/')[0]
         token_url = f'https://ghcr.io/token?service=ghcr.io&scope=repository:{repository}:pull'

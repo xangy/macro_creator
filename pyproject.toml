@@ -12,16 +12,16 @@ find = {where = ["src"]}
 "*" = ["templates/*", "macros/*"]
 
 [project]
-name = "bluestacks-macro-executor"
+name = "macro-creator"
 version = "1.0.0"
-description = "A Python application for creating and executing macros for games running on BlueStacks"
+description = "A Python application for creating and executing macros for Android devices and emulators"
 readme = "README.md"
 requires-python = ">=3.8"
 authors = [
-    { name = "BlueStacks Macro Team", email = "dev@example.com" },
+    { name = "Macro Creator Team", email = "dev@example.com" },
 ]
 keywords = [
-    "bluestacks",
+    "android",
     "macro",
     "automation",
     "adb",
@@ -54,8 +54,8 @@ dev = [
 ]
 
 [project.scripts]
-bluestacks-macro = "bluestacks_macro.__main__:main"
-export-macro = "bluestacks_macro.exporter:main"
+macro-creator = "macro_creator.__main__:main"
+export-macro = "macro_creator.exporter:main"
 
 [dependency-groups]
 build = [
@@ -79,10 +79,10 @@ select = ["E", "F", "W"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "--cov=bluestacks_macro --cov-branch --cov-report=term-missing --cov-report=html --cov-fail-under=95"
+addopts = "--cov=macro_creator --cov-branch --cov-report=term-missing --cov-report=html --cov-fail-under=95"
 
 [tool.coverage.run]
-source = ["bluestacks_macro"]
+source = ["macro_creator"]
 branch = true
 
 [tool.coverage.report]
