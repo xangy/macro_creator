@@ -69,8 +69,21 @@ It uploads the ZIP and SHA-256 sidecar as workflow artifacts. Tag builds create 
 publishing. No Apple Developer account or signing secrets are needed. The
 workflow uses the `macos-15` Apple Silicon runner.
 
-Set the version in `pyproject.toml` before creating the corresponding tag.
-Published releases should use matching tags, for example `v1.0.0`. Friends on
-Intel Macs or older macOS versions cannot run this build.
+Set the version in `pyproject.toml`, then refresh and verify the lockfile:
+
+```sh
+uv lock
+uv sync --locked --group build
+```
+
+Commit both `pyproject.toml` and `uv.lock` before creating the corresponding tag.
+The lockfile records the project's version even when dependencies are unchanged;
+CI rejects a stale lockfile because it uses `--locked`. Published releases should
+use matching tags, for example version `1.0.1` and tag `v1.0.1`.
+
+If a tag already points to a commit with a stale lockfile, rerunning that tag's
+workflow will still use the old files. Verify the fix with a manual workflow run
+on the corrected branch, then release a new version/tag with both files updated.
+Friends on Intel Macs or older macOS versions cannot run this build.
 
 The locked Tesseract binary requires macOS 15.8.2, which sets this release’s minimum OS version. Earlier macOS 15 patches are not supported by this artifact.
