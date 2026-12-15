@@ -166,3 +166,52 @@ def test_connect_and_refresh_do_not_restart_shared_adb_server():
         ADBConnector('device-one').connect()
         ADBConnector.list_devices(scan_ports=False)
     assert not any(call.args[0] == ['adb', 'kill-server'] for call in run.call_args_list)
+
+
+@pytest.mark.parametrize('matrix', [
+    np.full((3, 3), np.nan), np.full((3, 3), np.inf),
+    np.eye(2), np.diag([1., 1., 0.]),
+])
+def test_invalid_homographies_are_rejected(matrix):
+    assert not ImageDetector()._validate_homography(matrix)
+
+
+def test_homography_validation_is_independent_of_matrix_scale():
+    assert ImageDetector()._validate_homography(np.eye(3) * 2)
+
+
+def test_sparse_orb_neighbors_still_allow_template_fallback(tmp_path):
+    from types import SimpleNamespace
+    image = np.zeros((30, 40, 3), np.uint8)
+    path = tmp_path / 'sparse.png'
+    cv2.imwrite(str(path), image[:10, :12])
+    orb = Mock()
+    orb.detectAndCompute.return_value = ([], np.zeros((1, 32), np.uint8))
+    matcher = Mock()
+    matcher.knnMatch.return_value = [[], [SimpleNamespace(distance=1)]]
+    with patch('cv2.ORB_create', return_value=orb), patch('cv2.BFMatcher', return_value=matcher), patch('cv2.matchTemplate', return_value=np.ones((1, 1), np.float32)) as fallback:
+        assert ImageDetector().find_image(image, str(path)) == (6, 5, 1.)
+    fallback.assert_called_once()
+
+
+@pytest.mark.parametrize('shape', [(3, 4, 3), (3, 30, 3), (30, 4, 3), (0, 0, 3)])
+def test_template_larger_than_search_area_is_not_a_match(tmp_path, shape):
+    path = tmp_path / 'large.png'
+    cv2.imwrite(str(path), np.zeros((10, 12, 3), np.uint8))
+    image = np.zeros(shape, np.uint8)
+    detector = ImageDetector()
+    with patch('cv2.matchTemplate') as matching:
+        assert detector.find_image(image, str(path)) is None
+        assert detector.find_all_images(image, str(path)) == []
+    matching.assert_not_called()
+
+
+def test_all_matches_return_native_python_values(tmp_path):
+    import json
+    path = tmp_path / 'template.png'
+    image = np.random.default_rng(3).integers(0, 256, (12, 14, 3), dtype=np.uint8)
+    cv2.imwrite(str(path), image)
+    matches = ImageDetector().find_all_images(image, str(path))
+    assert matches
+    assert all(type(x) is int and type(y) is int and type(c) is float for x, y, c in matches)
+    json.dumps(matches)
